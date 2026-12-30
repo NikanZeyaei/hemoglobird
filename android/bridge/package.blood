@@ -1,0 +1,5 @@
+Package {
+    name: "droid"
+    deps: [Dep { name: "mobile" }]
+    ffi: Ffi { symbols: ["Java_org_hemoglobird_game_Native_*", "@indirect"] }
+}

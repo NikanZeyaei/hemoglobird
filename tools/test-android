@@ -1,0 +1,49 @@
+#!/bin/bash
+# Run the Activity with native graphics, the actual APK resources and host JNI.
+set -euo pipefail
+source tools/android-env
+if ! command -v mvn >/dev/null; then export PATH="$base/apache-maven-3.9.9/bin:$PATH"; fi
+build="$PWD/build/android"
+manifest=android/AndroidManifest.xml
+apk=hemoglobird-android-arm64.apk
+lib="$PWD/build/mobile"
+test=ActivityTest
+if [[ ${1:-} == plasma ]]; then
+    build="$PWD/build/plasma"
+    manifest=plasma/android/AndroidManifest.xml
+    apk=hemoglobird-plasma-android-arm64.apk
+    lib="$build/host"
+    test=PlasmaTest
+fi
+out="$build/test"
+rm -rf "$out/classes"
+mkdir -p "$out/classes/com/android/tools"
+if [[ -z ${MAVEN_REPO_LOCAL:-} && -d $base/m2 ]]; then MAVEN_REPO_LOCAL=$base/m2; fi
+repo="${MAVEN_REPO_LOCAL:-$HOME/.m2/repository}"
+mvn -B -q -f tests/mobile/robolectric.xml -Dmaven.repo.local="$repo" \
+    org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile="$out/deps"
+# The AndroidX test dependencies package their classes inside AARs.
+cp="$out/classes:$build/classes.jar:$build/zxing.jar"
+while IFS= read -r library; do
+    if [[ $library == *.aar ]]; then
+        jar="$out/$(basename "$library").jar"
+        unzip -p "$library" classes.jar > "$jar"
+        library=$jar
+    fi
+    cp="$cp:$library"
+done < <(tr ':' '\n' <<<"$(cat "$out/deps")")
+cat > "$out/classes/com/android/tools/test_config.properties" <<CONFIG
+android_merged_manifest=$PWD/$manifest
+android_merged_assets=$PWD/build/mobile
+android_merged_resources=$PWD/android/res
+android_resource_apk=$PWD/dist/$apk
+android_custom_package=org.hemoglobird.game
+CONFIG
+javac -proc:none -cp "$cp" -d "$out/classes" "tests/mobile/$test.java"
+# Each SDK needs its own process to load the same native library.
+for api in ${ANDROID_TEST_APIS:-28 35 36}; do
+    echo "Android API $api"
+    java -ea -Djava.library.path="$lib" -Dmaven.repo.local="$repo" \
+        -Drobolectric.enabledSdks="$api" -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 \
+        -cp "$cp" org.junit.runner.JUnitCore "org.hemoglobird.game.$test"
+done

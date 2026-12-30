@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.hemoglobird.plasma" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+    <application android:label="Hemoglobird Plasma" android:icon="@drawable/icon"
+        android:theme="@style/Game" android:allowBackup="false" android:appCategory="game"
+        android:extractNativeLibs="false" android:enableOnBackInvokedCallback="true">
+        <meta-data android:name="plasma.modules" android:value="enabled,"/>
+        <activity android:name="dev.bloodnative.tour.PlasmaActivity" android:launchMode="singleTop" android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

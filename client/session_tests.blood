@@ -1,0 +1,105 @@
+namespace client
+
+priv fn empty_assets() -> Assets { Assets { data: [], index: Map.new() } }
+
+priv fn click(mut s: Session, a: Assets, x: i32, y: i32, expected: str) {
+    assert s.pointer(.Down, x, y) == ""
+    let action = s.pointer(.Up, x, y)
+    assert action == expected
+    s.action(a, action)
+}
+
+priv fn replay(a: Assets) {
+    // Recorded on the web build with seed 1, including a 50-tick pause.
+    let taps: Vec<u64> = [
+        10, 70, 139, 207, 276, 372, 490, 509, 517, 582, 650, 658, 666, 674,
+        737, 842, 910, 941, 949, 957, 965, 973, 1037, 1136, 1204, 1229, 1237,
+        1245, 1253, 1320, 1382, 1451, 1522, 1590, 1659,
+    ]
+    let next: u64 = 0
+    let c = Canvas {}
+    c.resize(1024, 640)
+    assert c.margin > 0 && c.offset == 0
+    let s = session(1, Profile {})
+    s.compose(c)
+    click(mut s, a, 80, 330, "play")
+    for t in 0..2000u64 {
+        if next < taps.len() && taps[next] == t {
+            s.action(a, "tap")
+            next += 1
+        }
+        if t == 400 { s.action(a, "blur") }
+        if t == 420 {
+            assert s.game.phase == .Paused
+            c.resize(360, 760)
+            assert c.margin == 0 && c.offset > 0
+        }
+        if t == 450 {
+            s.compose(c)
+            click(mut s, a, 144, 241, "resume")
+        }
+        s.tick(a)
+        if t == 1726 { assert s.game.phase == .Falling }
+    }
+    assert s.game.phase == .Results && s.game.score == 10
+    assert s.profile.scores[0] == 10 && s.profile.count == 1
+    s.compose(c)
+    if !a.data.is_empty() {
+        c.paint(a, s)
+        let pos = ((230+c.offset)*c.w+199).to_u64()*4
+        assert std.bytes.load_u32_le(c.pixels, pos) == 0xffcff0ff
+    }
+    click(mut s, a, 144, 394, "scores")
+    assert s.game.panel == .Scores
+    s.compose(c)
+    click(mut s, a, 144, 380, "back")
+    s.compose(c)
+    click(mut s, a, 80, 333, "retry")
+    assert s.game.phase == .Ready && s.game.best == 10
+    s.compose(c)
+    click(mut s, a, 30, 29-c.offset, "homeIcon")
+    s.compose(c)
+    click(mut s, a, 173, 380, "rate")
+    s.compose(c)
+    click(mut s, a, 184, 226, "star4")
+    s.action(a, "back")
+    s.action(a, "audio")
+    let saved = decode_profile(s.profile.encode())
+    assert saved.rating == 4 && saved.muted && saved.scores[0] == 10
+}
+
+test "desktop replay preserves the web course, menus, score and medal" {
+    provide { std.sys.Host } {
+        let path = std.os.env("HEMOGLOBIRD_TEST_PACK") ?? ""
+        if path.is_empty() {
+            replay(empty_assets())
+        } else {
+            let assets = load_assets(path)
+            assert assets is .Some(_)
+            if assets is .Some(a) { replay(a) }
+        }
+    }
+}
+
+test "v1 score files survive upgrades and reject invalid scores" {
+    let p = decode_profile("v1 1 3 3 40 18 4 0 0\n")
+    assert p.muted && p.rating == 3 && p.count == 3
+    for score in [4i32, 8, 22, 17, 10] { p.record(score) }
+    assert p.encode() == "v1 1 3 5 40 22 18 17 10\n"
+    assert decode_profile("v1 0 0 6 0 0 0 0 0").count == 0
+    assert decode_profile("v1 0 0 2 2 9 0 0 0").count == 0
+}
+
+test "stereo mixer clips safely and advances only submitted frames" {
+    let bytes: Vec<u8> = [255, 127, 0, 128, 100, 0, 0, 0]
+    let audio = Mixer {}
+    audio.voices.push(Region { size: 8 })
+    audio.voices.push(Region { size: 4 })
+    audio.mix(bytes, 2)
+    assert audio.samples[0] == 32767 && audio.samples[1] == -32768
+    assert audio.samples[2] == 65 && audio.samples[3] == 0
+    audio.advance(1)
+    assert audio.voices.len() == 1 && audio.voices[0].start == 4
+    audio.advance(1)
+    assert audio.voices.is_empty()
+}

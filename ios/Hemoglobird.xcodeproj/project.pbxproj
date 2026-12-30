@@ -1,0 +1,171 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        100000000000000000000001 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* Game.swift */; };
+        100000000000000000000006 /* BloodGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* BloodGame.swift */; };
+        100000000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+        200000000000000000000001 /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+        200000000000000000000006 /* BloodGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BloodGame.swift; sourceTree = "<group>"; };
+        200000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        200000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        200000000000000000000004 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+        200000000000000000000005 /* Hemoglobird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hemoglobird.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+        300000000000000000000001 = {
+            isa = PBXGroup;
+            children = (
+                200000000000000000000001 /* Game.swift */,
+                200000000000000000000006 /* BloodGame.swift */,
+                200000000000000000000002 /* Assets.xcassets */,
+                200000000000000000000003 /* Info.plist */,
+                200000000000000000000004 /* Config.xcconfig */,
+                300000000000000000000002 /* Products */,
+            );
+            sourceTree = "<group>";
+        };
+        300000000000000000000002 /* Products */ = {
+            isa = PBXGroup;
+            children = (200000000000000000000005 /* Hemoglobird.app */,);
+            name = Products;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        400000000000000000000001 /* Hemoglobird */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 800000000000000000000002;
+            buildPhases = (
+                500000000000000000000001 /* Build Blood game */,
+                500000000000000000000002 /* Sources */,
+                500000000000000000000003 /* Frameworks */,
+                500000000000000000000004 /* Resources */,
+            );
+            buildRules = ();
+            dependencies = ();
+            name = Hemoglobird;
+            productName = Hemoglobird;
+            productReference = 200000000000000000000005 /* Hemoglobird.app */;
+            productType = "com.apple.product-type.application";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXShellScriptBuildPhase section */
+        500000000000000000000001 /* Build Blood game */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/../tools/ios-blood",);
+            name = "Build Blood game";
+            outputPaths = (
+                "$(DERIVED_FILE_DIR)/Hemoglobird.h",
+                "$(DERIVED_FILE_DIR)/libHemoglobird.a",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/game.pack",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wing.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/swoosh.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/bite.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/hit.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/point.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/die.wav",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ASSET-LICENSE.txt",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BLOOD-MIT.txt",
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "/bin/sh \"$SRCROOT/../tools/ios-blood\"\n";
+        };
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        500000000000000000000002 /* Sources */ = {
+            isa = PBXSourcesBuildPhase; buildActionMask = 2147483647;
+            files = (100000000000000000000001 /* Game.swift in Sources */, 100000000000000000000006 /* BloodGame.swift in Sources */,);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXFrameworksBuildPhase section */
+        500000000000000000000003 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647;
+            files = (); runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+        500000000000000000000004 /* Resources */ = {
+            isa = PBXResourcesBuildPhase; buildActionMask = 2147483647;
+            files = (100000000000000000000002 /* Assets.xcassets in Resources */,);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXProject section */
+        600000000000000000000001 /* Project object */ = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = YES; };
+            buildConfigurationList = 800000000000000000000001;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base,);
+            mainGroup = 300000000000000000000001;
+            productRefGroup = 300000000000000000000002 /* Products */;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (400000000000000000000001 /* Hemoglobird */,);
+        };
+/* End PBXProject section */
+
+/* Begin XCBuildConfiguration section */
+        700000000000000000000001 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = { SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = dwarf; };
+            name = Debug;
+        };
+        700000000000000000000002 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = { SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; };
+            name = Release;
+        };
+        700000000000000000000003 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 200000000000000000000004 /* Config.xcconfig */;
+            buildSettings = {};
+            name = Debug;
+        };
+        700000000000000000000004 /* Release */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 200000000000000000000004 /* Config.xcconfig */;
+            buildSettings = {};
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        800000000000000000000001 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (700000000000000000000001, 700000000000000000000002,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        800000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (700000000000000000000003, 700000000000000000000004,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+    };
+    rootObject = 600000000000000000000001 /* Project object */;
+}

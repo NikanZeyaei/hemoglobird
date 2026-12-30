@@ -1,0 +1,235 @@
+namespace hemoglobird
+
+// Distances are measured in source sprite pixels. The ground travels exactly
+// one pixel per 120 Hz tick, independently of the display refresh rate.
+priv const FLOOR: f64 = 388.0
+priv const FIRST: i32 = 266
+priv const SPACING: i32 = 144
+priv const GAP: i32 = 100
+priv const IMPULSE: f64 = -278.0
+priv const GRAVITY: f64 = 960.0
+priv const TICKS: f64 = 120.0
+
+@repr(u32)
+@derive(Copy, Eq)
+pub enum Phase { Title, Ready, Flight, Paused, Falling, Results }
+
+@repr(u32)
+@derive(Copy, Eq)
+pub enum Panel { None, Scores, Rate }
+
+@repr(u32)
+@derive(Copy, Eq)
+pub enum Sound { Silent, Wing, Point, Hit, Die, Swoosh, Bite }
+
+// Each host owns one game. The browser allocates this struct in Wasm memory.
+@repr(C)
+pub struct Game {
+    pub phase: Phase = .Title
+    pub panel: Panel = .None
+    pub age: i32 = 0
+    ground: i32 = 0
+    travel: i32 = 0
+    y: f64 = 210.0
+    velocity: f64 = 0.0
+    angle: i32 = 0
+    wing: i32 = 0
+    flap_y: i32 = 210
+    since_flap: i32 = 0
+    impact_y: i32 = 0
+    pub seed: u32 = 0
+    round: u32 = 0
+    color: i32 = 0
+    night: i32 = 0
+    pub score: i32 = 0
+    pub best: i32 = 0
+}
+
+pub fn new_game(seed: u32, best: i32) -> Game { Game { seed, best } }
+
+@export("game_size")
+pub fn game_size() -> u32 {
+    std.mem.size_of<Game>().to_u32()
+}
+
+@export("game_init")
+pub fn game_init(mut g: Game, seed: u32, best: i32) {
+    g = new_game(seed, best)
+}
+
+@export("game_score")
+pub fn game_score(g: Game) -> i32 { g.score }
+
+@export("game_phase")
+pub fn game_phase(g: Game) -> Phase { g.phase }
+
+priv fn change(mut g: Game, phase: Phase) {
+    g.phase = phase
+    g.age = 0
+    g.panel = .None
+}
+
+// Address gaps by course index so changing orientation can't consume randomness.
+priv fn gap_center(g: Game, index: i32) -> i32 {
+    let seed = (g.seed.to_u64() << 32) | g.round.to_u64()
+    126 + (std.rand.splitmix_word(seed, index.to_u64()) % 149).to_i32()
+}
+
+priv fn medal(score: i32) -> i32 {
+    std.num.min(score / 10, 4)
+}
+
+priv fn bob(age: i32) -> i32 {
+    (std.f64.sin(age.to_f64() * 0.055) * 5.0).round().to_i32()
+}
+
+priv fn ready(mut g: Game) {
+    let n = g.round + 1
+    let best = std.num.max(g.best, g.score)
+    let roll = std.rand.splitmix_word(g.seed.to_u64(), n.to_u64())
+    g = Game { phase: .Ready, round: n, seed: g.seed, best, ground: g.ground }
+    if n > 1 {
+        g.color = (roll % 3).to_i32()
+        g.night = ((roll >> 8) % 2).to_i32()
+    }
+}
+
+priv fn flap(mut g: Game) -> Sound {
+    if g.y < 0.0 { return .Silent }
+    g.velocity = IMPULSE
+    g.angle = -25
+    g.wing = 0
+    g.flap_y = g.y.round().to_i32()
+    g.since_flap = 0
+    .Wing
+}
+
+pub fn act(mut g: Game, key: str) -> Sound {
+    if key == "blur" {
+        if g.phase == .Flight { g.phase = .Paused }
+        return .Silent
+    }
+    if g.panel != .None {
+        if key == "back" || key == "tap" {
+            g.panel = .None
+            return .Swoosh
+        }
+        return .Silent
+    }
+    if key == "home" || (key == "back" && (g.phase == .Ready || g.phase == .Results)) {
+        let best = if g.phase == .Results { std.num.max(g.score, g.best) } else { g.best }
+        g = Game { seed: g.seed, round: g.round, best }
+        return .Swoosh
+    }
+    match g.phase {
+        .Title | .Results => {
+            if g.phase == .Results && g.age < 65 { return .Silent }
+            if key == "scores" {
+                g.panel = .Scores
+            } else if key == "rate" {
+                g.panel = .Rate
+            } else if key == "tap" || key == "play" {
+                ready(mut g)
+            } else {
+                return .Silent
+            }
+            .Swoosh
+        }
+        .Ready => {
+            if key != "tap" { return .Silent }
+            change(mut g, .Flight)
+            flap(mut g)
+        }
+        .Flight => {
+            if key == "pause" || key == "back" {
+                g.phase = .Paused
+                return .Swoosh
+            }
+            if key == "tap" { return flap(mut g) }
+            .Silent
+        }
+        .Paused => {
+            if key == "pause" || key == "tap" || key == "back" {
+                g.phase = .Flight
+                return .Swoosh
+            }
+            .Silent
+        }
+        .Falling => .Silent
+    }
+}
+
+@export("game_action")
+pub fn game_action(mut g: Game, key: [u8]) -> Sound {
+    let name = std.text.from_utf8_slice(key) ?? ""
+    act(mut g, name)
+}
+
+// Test the rounded body against the closest point on either pipe lip.
+// The transparent corners of the sprite don't count as contact.
+priv fn touches_pipe(dx: i32, dy: f64) -> bool {
+    let x = std.f64.max(0.0, dx.to_f64().abs() - 26.0) / 13.0
+    let y = std.f64.max(0.0, (GAP / 2).to_f64() - dy.abs()) / 10.0
+    x * x + y * y <= 1.0
+}
+
+priv fn fly(mut g: Game) -> Sound {
+    g.travel += 1
+    g.since_flap += 1
+    g.velocity = std.f64.min(480.0, g.velocity + GRAVITY / TICKS)
+    g.y += g.velocity / TICKS
+    if g.y < -12.0 {
+        g.y = -12.0
+        g.velocity = 0.0
+    }
+    if g.velocity > 65.0 { g.angle = std.num.min(90, g.angle + 3) }
+
+    let index = std.num.max(0, (g.travel - FIRST + SPACING / 2) / SPACING)
+    let dx = FIRST + index * SPACING - g.travel
+    if g.y >= FLOOR || touches_pipe(dx, g.y - gap_center(g, index).to_f64()) {
+        g.y = std.f64.min(FLOOR, g.y)
+        g.velocity = 0.0
+        g.impact_y = g.y.round().to_i32()
+        change(mut g, .Falling)
+        return .Hit
+    }
+    if dx == 0 {
+        g.score += 1
+        return .Point
+    }
+    if dx == -BITE_END { return .Bite }
+    .Silent
+}
+
+pub fn step(mut g: Game) -> Sound {
+    if g.phase == .Paused || g.panel != .None { return .Silent }
+    g.age += 1
+    if g.phase == .Title || g.phase == .Ready || g.phase == .Flight {
+        g.ground = (g.ground + 1) % 24
+        g.wing = (g.wing + 1) % 40
+    }
+    match g.phase {
+        .Ready | .Title => { g.y = (210 + bob(g.age)).to_f64() }
+        .Flight => return fly(mut g)
+        .Falling => {
+            if g.age <= 10 { return .Silent }
+            if g.y < FLOOR {
+                g.velocity += GRAVITY / TICKS
+                g.y = std.f64.min(FLOOR, g.y + g.velocity / TICKS)
+                g.angle = std.num.min(90, g.angle + 4)
+                if g.age == 11 { return .Die }
+            } else if g.age >= 25 {
+                change(mut g, .Results)
+                return .Swoosh
+            }
+        }
+        .Results => {
+            if g.age == 36 { return .Swoosh }
+        }
+        .Paused => {}
+    }
+    .Silent
+}
+
+@export("game_tick")
+pub fn game_tick(mut g: Game) -> Sound { step(mut g) }

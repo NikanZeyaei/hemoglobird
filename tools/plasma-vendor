@@ -1,0 +1,19 @@
+#!/bin/bash
+# Resolve the same pinned standalone Plasma sources for Android and iOS.
+set -euo pipefail
+revision=de33a32c107bd8bdddcf634cef0750146446350d
+checksum=bed77605497eeba01c248a9bff6037e102d361709f98fec68aa066688984f703
+out="$PWD/build/plasma"
+src="$out/.vendor/blood-native-$revision"
+mkdir -p "$out/.vendor"
+if [[ ! -d "$src" ]]; then
+    tmp=$(mktemp -d "$out/.vendor/fetch.XXXXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL --retry 3 "https://codeload.github.com/erkamyaman/blood-native/tar.gz/$revision" -o "$tmp/blood-native.tgz"
+    if command -v sha256sum >/dev/null; then hash=(sha256sum); else hash=(shasum -a 256); fi
+    echo "$checksum  $tmp/blood-native.tgz" | "${hash[@]}" -c - >&2
+    mkdir "$tmp/src"
+    tar -xzf "$tmp/blood-native.tgz" -C "$tmp/src" --strip-components=1
+    mv "$tmp/src" "$src"
+fi
+printf '%s\n' "$src"

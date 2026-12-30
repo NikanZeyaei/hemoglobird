@@ -1,0 +1,39 @@
+namespace desktop.native
+
+// ALSA is only the output device. Blood schedules, mixes and limits the effects.
+priv extern service Pcm {
+    fn open(mut device: u64, @ptr name: [u8], stream: i32, mode: i32) -> i32 = "snd_pcm_open"
+    fn configure(device: u64, format: i32, access: i32, channels: u32, rate: u32, resample: i32, latency_us: u32) -> i32 = "snd_pcm_set_params"
+    fn available(device: u64) -> i64 = "snd_pcm_avail_update"
+    fn write(device: u64, @ptr samples: [i16], frames: u64) -> i64 = "snd_pcm_writei"
+    fn recover(device: u64, error: i32, silent: i32) -> i32 = "snd_pcm_recover"
+    fn close(device: u64) -> i32 = "snd_pcm_close"
+}
+
+priv fn open_audio() -> u64 needs { Pcm } {
+    let device: u64 = 0
+    // Playback, nonblocking, S16_LE, interleaved stereo, 40 ms buffer.
+    if Pcm.open(mut device, "default\0", 0, 1) < 0 { return 0 }
+    if Pcm.configure(device, 2, 3, 2, 44100, 1, 40000) < 0 {
+        let _ = Pcm.close(device)
+        return 0
+    }
+    device
+}
+
+priv fn pump(device: u64, mut audio: client.Mixer, data: [u8]) needs { Pcm } {
+    if !audio.enabled || audio.silent() { return }
+    let free = Pcm.available(device)
+    if free < 0 {
+        if Pcm.recover(device, free.to_i32(), 1) < 0 { audio.enabled = false; return }
+        free = Pcm.available(device)
+    }
+    if free <= 0 { return }
+    let frames = std.num.min(free.to_u64(), 2048)
+    audio.mix(data, frames)
+    let wrote = Pcm.write(device, audio.samples, frames)
+    if wrote > 0 { audio.advance(wrote.to_u64()) }
+    else if wrote < 0 && wrote != -11 {
+        if Pcm.recover(device, wrote.to_i32(), 1) < 0 { audio.enabled = false }
+    }
+}

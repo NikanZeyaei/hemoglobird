@@ -1,0 +1,26 @@
+--- Renderer.swift
++++ Renderer.swift
+@@ -185,6 +185,7 @@
+ 
+     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+         guard finger == nil, let first = touches.first else { return }
++        if first.view is GameSurface { state = .failed; return }
+         finger = first
+         var target = first.view
+         while let current = target {
+@@ -296,6 +297,7 @@
+ }
+ 
+ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITabBarDelegate {
++    var makeGame: ((Node) -> UIView)?
+     private let root: UIView
+     private let engine: Engine
+     private var spareLabels: [Words] = []
+@@ -371,6 +373,7 @@
+     }
+ 
+     private func create(_ node: Node) -> UIView {
++        if node.kind == "Hemoglobird", let makeGame { return makeGame(node) }
+         switch node.kind {
+         case "Paragraph": return spareLabels.popLast() ?? Words()
+         case "ScrollView":

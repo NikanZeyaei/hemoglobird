@@ -1,0 +1,64 @@
+namespace client
+
+pub struct Mixer {
+    pub enabled: bool = false
+    // Mobile platforms play the same clips through their low-latency audio APIs.
+    pub native_clips: bool = false
+    pub cues: u32 = 0
+    voices: Vec<Region> = []
+    pub samples: Vec<i16> = []
+}
+
+pub fn Mixer.queue(mut audio: Mixer, cue: hemoglobird.Sound, a: Assets) {
+    if audio.native_clips {
+        audio.cues |= match cue {
+            .Silent => 0
+            .Wing => 2
+            .Point => 4
+            .Hit => 8
+            .Die => 16
+            .Swoosh => 32
+            .Bite => 1024
+        }
+        return
+    }
+    let name = match cue {
+        .Wing => "wing"
+        .Point => "point"
+        .Hit => "hit"
+        .Die => "die"
+        .Swoosh => "swoosh"
+        .Bite => "bite"
+        .Silent => return
+    }
+    if audio.voices.len() < 12 { audio.voices.push(a.region(name)) }
+}
+
+pub fn Mixer.mix(mut audio: Mixer, data: [u8], frames: u64) {
+    audio.samples.clear()
+    for i in 0..frames * 2 {
+        let sample: i32 = 0
+        for voice in audio.voices {
+            if i * 2 < voice.size {
+                sample += std.bytes.load_i16_le(data, voice.start + i * 2).to_i32()
+            }
+        }
+        audio.samples.push(std.num.clamp(sample * 65 / 100, -32768, 32767).to_i16())
+    }
+}
+
+pub fn Mixer.advance(mut audio: Mixer, frames: u64) {
+    let n: u64 = 0
+    for i in 0..audio.voices.len() {
+        let v = audio.voices[i]
+        if v.size > frames * 4 {
+            v.start += frames * 4
+            v.size -= frames * 4
+            audio.voices[n] = v
+            n += 1
+        }
+    }
+    while audio.voices.len() > n { let _ = audio.voices.pop() ?? Region {} }
+}
+
+pub fn Mixer.silent(audio: Mixer) -> bool { audio.voices.is_empty() }

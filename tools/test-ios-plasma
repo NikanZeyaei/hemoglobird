@@ -1,0 +1,27 @@
+#!/bin/bash
+# Test an extracted archive, including the same build phase that runs in Xcode.
+set -euo pipefail
+tests="$PWD/tests/mobile"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hemoglobird-ios.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+unzip -q dist/hemoglobird-plasma-ios-source.zip -d "$tmp"
+cd "$tmp/HemoglobirdPlasma"
+blood check
+blood lint src/main.blood
+blood test
+for target in arm64-apple-ios17.4 arm64-apple-ios17.4-simulator; do
+    swiftc -frontend -parse -target "$target" -D PLASMA ios/*.swift
+done
+out="$tmp/Derived Sources"
+PLATFORM_NAME=linux SRCROOT="$PWD/ios" DERIVED_FILE_DIR="$out" TARGET_BUILD_DIR="$tmp" \
+    UNLOCALIZED_RESOURCES_FOLDER_PATH=Hemoglobird.app sh tools/ios-blood
+for resource in build/mobile/game.pack build/mobile/audio/*.wav build/mobile/*.txt; do
+    cmp "$resource" "$tmp/Hemoglobird.app/${resource##*/}"
+done
+python3 "$tests/portable-wire.py" > "$out/Wire.swift"
+common=(-swift-version 5 -I "$out" -import-objc-header ios/Bridge.h ios/BloodGame.swift)
+objects=("$out"/{adapter.o,libbloodapp.a,liblayout.a,libHemoglobird.a})
+swiftc "${common[@]}" "$tests/SwiftSmoke.swift" "${objects[@]}" -o "$tmp/SwiftSmoke"
+"$tmp/SwiftSmoke"
+swiftc "${common[@]}" "$out/Wire.swift" ios/GameEvents.swift "$tests/PlasmaIOSSmoke.swift" "${objects[@]}" -o "$tmp/PlasmaSmoke"
+"$tmp/PlasmaSmoke" "$tests/taps.txt"

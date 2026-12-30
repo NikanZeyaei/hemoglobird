@@ -1,0 +1,59 @@
+#!/bin/bash
+# Both Android targets use the same assets, alignment and local signing key.
+set -euo pipefail
+source tools/android-env
+jar=$ANDROID_HOME/platforms/android-36/android.jar
+if [[ ! -f "$jar" ]]; then echo "Missing Android SDK platform 36 under $ANDROID_HOME" >&2; exit 1; fi
+out=build/android
+manifest=android/AndroidManifest.xml
+apk=dist/hemoglobird-android-arm64.apk
+app=android/src/org/hemoglobird/game
+sources=("$app/"*.java)
+libraries=()
+if [[ ${1:-} == plasma ]]; then
+    out=build/plasma
+    manifest=plasma/android/AndroidManifest.xml
+    apk=dist/hemoglobird-plasma-android-arm64.apk
+    sources=("$app"/{Native,GameWindow}.java plasma/android/PlasmaActivity.java "$out/java/dev/bloodnative/tour/"*.java)
+    libraries=("$out/zxing.jar")
+fi
+stage=$(mktemp -d "$out/apk.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage"/{res/drawable,res/raw,assets,classes,gen,dex} dist
+cp -R android/res/. "$stage/res/"
+cp build/mobile/icon-192.png "$stage/res/drawable/icon.png"
+cp build/mobile/audio/*.wav "$stage/res/raw/"
+cp build/mobile/{game.pack,ASSET-LICENSE.txt,BLOOD-MIT.txt} "$stage/assets/"
+if [[ ${1:-} == plasma ]]; then
+    cp "$out/"{BLOOD-NATIVE-MIT,ZXing-LICENSE}.txt "$stage/assets/"
+fi
+aapt2 compile --dir "$stage/res" -o "$stage/res.zip"
+aapt2 link -I "$jar" --manifest "$manifest" --custom-package org.hemoglobird.game --java "$stage/gen" \
+    -A "$stage/assets" -0 wav -0 pack -o "$stage/app.apk" "$stage/res.zip"
+javac -encoding UTF-8 --release 11 -classpath "$jar:$out/zxing.jar" -d "$stage/classes" \
+    "${sources[@]}" "$stage/gen/org/hemoglobird/game/R.java"
+jar cf "$stage/classes.jar" -C "$stage/classes" .
+cp "$stage/classes.jar" "$out/classes.jar"
+d8 --release --lib "$jar" --min-api 28 --output "$stage/dex" "$stage/classes.jar" "${libraries[@]}"
+python3 - "$stage" <<'PY'
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import sys
+stage = Path(sys.argv[1])
+with ZipFile(stage / "app.apk", "a") as apk:
+    for dex in sorted((stage / "dex").glob("classes*.dex")):
+        apk.write(dex, dex.name, compress_type=ZIP_DEFLATED)
+    for lib in sorted((stage.parent / "lib/arm64-v8a").glob("*.so")):
+        apk.write(lib, "lib/arm64-v8a/" + lib.name)
+PY
+zipalign -P 16 -f 4 "$stage/app.apk" "$stage/aligned.apk"
+# This local key is only for installing test builds. Never package the private key.
+key="${XDG_DATA_HOME:-$HOME/.local/share}/hemoglobird/android-debug.p12"
+if [[ ! -f "$key" ]]; then
+    ( umask 077; mkdir -p "$(dirname "$key")"
+      keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -alias androiddebugkey \
+        -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US' )
+fi
+apksigner sign --ks "$key" --ks-pass pass:android --ks-key-alias androiddebugkey --out "$apk" "$stage/aligned.apk"
+apksigner verify --verbose "$apk"
+zipalign -c -P 16 4 "$apk"

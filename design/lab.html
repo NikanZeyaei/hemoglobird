@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hemoglobird · Flight studies</title>
+<style>
+:root {color-scheme:light dark}
+* { box-sizing:border-box }
+body { margin:0; font:14px/1.4 var(--font-sans,system-ui,sans-serif); color:var(--foreground,CanvasText) }
+main { max-width:970px; margin:0 auto }
+nav { display:flex; gap:3px; background:var(--secondary,light-dark(#efeff3,#25252a)); border-radius:13px; padding:4px; margin:0 auto; max-width:480px }
+button,select { font:inherit; color:inherit; background:none; cursor:pointer; border:0 }
+nav button { flex:1; border-radius:10px; font-size:13px; font-weight:570; min-height:36px; padding:6px 2px; white-space:nowrap; }
+button[aria-pressed=true] { color:var(--background,Canvas); background:var(--foreground,CanvasText); font-weight:700 }
+nav button:not([aria-pressed=true]):hover { background:var(--card,Canvas) }
+button:focus-visible,select:focus-visible { outline:3px solid var(--ring,#778bf1); outline-offset:2px }
+p { margin:12px 0 15px; text-align:center; font-size:13px; color:var(--muted-foreground,GrayText) }
+section { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,1.7vw,18px) }
+article { min-width:0 }
+.screen { position:relative; overflow:hidden; aspect-ratio:9/16; border-radius:var(--radius,12px); background:var(--secondary,Canvas) }
+.screen:has(.board:not([hidden])) { aspect-ratio:1672/2823 }
+.board { position:absolute; width:300%; height:100%; top:0; max-width:none }
+.live { padding:0; display:block; width:100%; height:100%; touch-action:manipulation; user-select:none; -webkit-tap-highlight-color:transparent }
+.live:focus-visible { outline-offset:-4px }
+canvas,.icon img { display:block; width:100%; image-rendering:pixelated }
+[hidden] {display:none!important}
+footer {display:flex; gap:8px; justify-content:center; align-items:center; margin:12px auto 0}
+.icon { width:51px; height:36px; overflow:hidden; flex:none }
+.icon img { width:300%; animation:flap .4s steps(1) infinite }
+@keyframes flap {25%,75%{ transform:translateX(-33.33333%) } 50%{ transform:translateX(-66.66667%) }}
+strong {display:block; font-size:clamp(15px,2vw,18px); letter-spacing:-.035em; line-height:1.32 }
+small { font-size:12px; color:var(--muted-foreground,GrayText) }
+select { display:none; margin:0 auto 12px; border:1px solid var(--border,#8888); border-radius:9px; padding:6px 10px; font-weight:600 }
+select option { color:CanvasText; background:Canvas }
+@media(max-width:570px) {
+  select {display:block} section {display:block;max-width:300px;margin:auto} article:not(.chosen) {display:none}
+  p {font-size:12px;margin:9px 0} footer{margin:9px auto}
+}
+@media(prefers-reduced-motion:reduce){.icon img{animation:none}}
+</style></head>
+<body><main>
+<nav aria-label="View">
+<button aria-pressed="true">Menu</button><button aria-pressed="false">In flight</button><button aria-pressed="false">Results</button><button aria-pressed="false">▶ Try it</button>
+</nav>
+<p id="hint" aria-live="polite">Compare the concept screens or choose Try it to fly the pixel sprites.</p>
+<select aria-label="World"><option>Hemoglobird</option><option>Fizz Fin</option><option>Post Haste</option></select>
+<section><!--ART--></section>
+</main>
+<script>
+const cards = Array.from(document.querySelectorAll('article'));
+const tabs = Array.from(document.querySelectorAll('nav button'));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const small = matchMedia('(max-width:570px)');
+const choose = document.querySelector('select');
+let mode=0, active=null;
+const hint=document.querySelector('#hint'), instructions=hint.textContent;
+function setMode(n){
+  if(n!==3 && active) active.pause();
+  mode=n;
+  tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===n));
+  for(const el of cards) {
+    const art=el.querySelector('.board');
+    art.hidden=n===3;
+    art.style.left=(-n*100)+'%';
+    el.querySelector('.live').hidden=n!==3;
+  }
+  hint.textContent=n===3?'Tap a scene or press Space to flap. Each world uses the same course.':instructions;
+}
+tabs.forEach((b,i)=>b.onclick=()=>setMode(i));
+choose.onchange=()=>{
+  if(active)active.pause();
+  cards.forEach((el,i)=>el.classList.toggle('chosen',choose.selectedIndex===i));
+};
+small.onchange=()=>{if(active)active.pause()};
+
+// Original scenery sketches. Coordinates stay in the game's logical pixel grid.
+function scene(k) {
+  const bg=document.createElement('canvas');
+  bg.width=288;bg.height=512;
+  const c=bg.getContext('2d');
+  const box=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+  const circle=(color,x,y,r)=>{
+    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  };
+  const triangle=(col,x,y,x2,y2,x3,y3)=>{
+    c.fillStyle=col;c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.lineTo(x3,y3);c.fill();
+  };
+  let seed=71;
+  function rand(n){seed=seed*16807%2147483647;return Math.floor(seed/2147483647*n)}
+  function grad(y,h,a,b){let g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);box(g,0,y,288,h)}
+  function cloud(color,x,y,s) {
+    for(const [i,j,r] of [[-27,0,9],[-12,-3,15],[4,-6,20],[22,-3,11],[36,1,6]])
+      circle(color,x+i*s,y+j*s,r*s);
+    box(color,x-36*s,y,77*s,6*s)
+  }
+  if(k===0){
+    grad(0,400,'#190c33','#8b3a79');
+    for(let i=0;i<72;i++){
+      let x=rand(288),y=rand(352);
+      box('#ffddc99c',x,y,2,2);
+      if(i%9===1){box('#fff1ce',x-2,y,6,2);box('#fff1ce',x,y-2,2,6)}
+    }
+    const moon=document.createElement('canvas');moon.width=moon.height=100;
+    const m=moon.getContext('2d');m.fillStyle='#ffba7d';m.beginPath();m.arc(50,50,46,0,Math.PI*2);m.fill();
+    m.globalCompositeOperation='destination-out';
+    for(const [x,y,r] of [[66,7,13],[82,21,12],[96,31,11]]){m.beginPath();m.arc(x,y,r,0,Math.PI*2);m.fill()}
+    c.drawImage(moon,13,50);
+    cloud('#703666',8,124,.91);cloud('#723663',274,90,1.1);cloud('#9f447c',190,302,1.15);
+    for(let j=0;j<2;j++){
+      const col=j===0?'#522153':'#210e36';
+      for(let x=-6;x<290;){
+        const y=340+rand(42)+j*14,w=21+rand(22);
+        box(col,x,y,w,400-y);triangle(col,x-4,y,x+w*.5,y-w*.78,x+w+4,y);
+        box(col,x+3,y-w*.5,5,18);
+        for(let a=0;a<2;a++) if(rand(4)) {
+          box('#ec905f',x+6+a*10,y+5,6,10);box('#ffd993',x+6+a*10,y+7,6,7);
+          box(col,x+8+a*10,y+4,1,13);box(col,x+6+a*10,y+8,6,1);
+        }
+        x+=w+rand(6);
+      }
+    }
+    box('#1d0c30',0,400,288,112);
+    for(let j=0;j<7;j++)for(let x=-24+j%2*12;x<288;x+=24){
+      const y=402+16*j;
+      box('#682057',x,y,22,12);box('#4b174a',x+2,y+10,18,5);
+      box('#9c3972',x+1,y,20,3);box('#792764',x+2,y+3,3,5);
+    }
+  } else {
+    grad(0,400,...(k===1?['#00b8f4','#92f9f5']:['#68a9e3','#add8e8']));
+    const cloudCol=k===1?'#e8ffff':'#fff2d9';
+    cloud(cloudCol,27,97,1.05);cloud(cloudCol,249,43,1.2);cloud(cloudCol,12,295,.76);cloud(cloudCol,264,317,.91);
+    for(let j=0;j<25;j++){
+      const x=j*12,y=364+Math.round(16*Math.sin(x/45))+rand(9);
+      box(k===1?'#5cadad':'#588dc3',x,y,15,400-y);
+      box('#fce3be',x+3,y-3,10,8);box('#f27b53',x+2,y-4,12,2);box('#6585a4',x+5,y-1,2,4);
+    }
+    if(k===1){
+      for(const x of [15,246]){
+        box('#bd6e48',x,325,6,68);
+        for(const j of [-1,1])for(let i=0;i<3;i++){
+          const y=300+i*15;
+          triangle(i===0?'#028f71':'#116d6d',x+3,327,x+16*j,y,x+(26+i*4)*j,y+9);
+        }
+      }
+      for(const x of [47,200,274]){
+        box('#ffc475',x,350,4,46);
+        for(let i=0;i<5;i++)triangle(i%2?'#fffadd':'#ff465c',x,344,x-30+12*i,361,x-18+12*i,361);
+      }
+      box('#fff6dc',0,390,288,10);
+      grad(400,112,'#00afa9','#02e4e4');
+      for(let x=0;x<288;x+=12){box('#117ad5',x,400,11,11);box('#53d5f3',x,401,11,2)}
+      for(let i=0;i<84;i++)box('#cbffffa6',rand(288),414+rand(98),rand(24)+4,2);
+    } else {
+      for(let i=0;i<6;i++){
+        const x=6+i*22,y=359+rand(23);
+        box('#fff2d7',x,y,20,400-y);triangle('#d03b21',x-2,y,x+10,y-8,x+22,y);
+        box('#164580',x+3,y+4,4,6);box('#164580',x+12,y+4,4,6)
+      }
+      box('#fff2d7',237,329,21,71);
+      for(let i=0;i<3;i++)box('#dc3a25',237,335+i*23,21,10);
+      box('#123458',232,326,31,5);box('#13315d',238,311,18,15);box('#ffce58',242,313,10,11);
+      triangle('#d0321e',233,311,247,298,262,311);
+      grad(400,112,'#225787','#153459');
+      for(let i=0;i<60;i++)box('#78b1ce',rand(288),401+rand(106),rand(18)+4,1);
+      triangle('#fff2ce',39,441,53,409,53,441);triangle('#ff8a65',56,422,64,441,56,441);
+      box('#fdf0d1',38,445,28,3)
+    }
+  }
+  return bg;
+}
+// Only the presentation changes. The current Blood module owns every tick,
+// collision, flap, score and obstacle position during flight.
+const read = (img) => img.decode().catch(()=>{if(!img.naturalWidth)throw Error('Missing sprite')});
+function makeFlight(card,k,module){
+  const ui=card.querySelector('.live'),canvas=card.querySelector('canvas');
+  const sprite=card.querySelector('.icon img'),gate=card.querySelector('.gate');
+  const c=canvas.getContext('2d'),bg=scene(k);
+  c.imageSmoothingEnabled=false;
+  const accent=['#dc2045','#f41650','#db3823'][k],ink=['#210d30','#08194f','#122748'][k];
+  let bank=0,score=0,record=0;
+  function label(text,y,size){
+    c.save();c.font='1000 '+size+'px system-ui,sans-serif'; c.textAlign='center';
+    c.textBaseline='middle';c.lineJoin='round';c.lineWidth=5;c.strokeStyle=ink;c.fillStyle='#fff7e3';
+    c.strokeText(text,144,y+1);c.fillText(text,144,y);c.restore()
+  }
+  function callout(text) {
+    const y=434;
+    c.fillStyle=ink;c.beginPath();c.roundRect(48,y+4,192,44,k===1?22:9);c.fill();
+    c.fillStyle=accent;c.strokeStyle=ink;c.lineWidth=3;
+    c.beginPath();c.roundRect(48,y,192,44,k===1?22:9);c.fill();c.stroke();
+    c.fillStyle='#fff7e3';c.font='900 17px system-ui,sans-serif';c.textAlign='center';
+    c.fillText(text,144,y+28);
+  }
+  function gates(x,top,bottom){
+    // Re-open the production jaws before applying each concept's own reaction.
+    const center=(top+bottom)/2;
+    top=center-50;bottom=center+50;
+    c.save();c.beginPath();c.rect(0,0,288,400);c.clip();
+    // The actor is centred at 74. Start the reaction only once even the
+    // trailing wing has cleared the last solid pixel (x + 26 < 74 - 17).
+    const passed=reduced.matches?0:Math.max(0,31-x);
+    const bite=k===0?Math.min(50,Math.round(passed*2.6)):0;
+    function end(){
+      c.drawImage(gate,-26,0);
+      if(k===0 && passed>0)for(const dx of [-11,10]){
+        c.fillStyle=ink;c.fillRect(dx-6,17,12,12);
+        c.fillStyle='#fff2cb';c.fillRect(dx-4,18,8,9);
+        c.fillStyle=ink;c.fillRect(dx,20,4,5);
+      }
+    }
+    c.save();c.translate(x,bottom-bite);end();c.restore();
+    c.save();c.translate(x,top+bite);c.scale(1,-1);end();c.restore();
+    if(passed && k===1){
+      c.strokeStyle='#f3ffff';c.lineWidth=2;
+      for(let i=0;i<8;i++){
+        c.beginPath();c.arc(x+8+Math.sin(i*7)*18,bottom-(.45+i*.29)*passed,2+i%4,0,7);c.stroke();
+      }
+    }
+    if(passed && k===2){
+      c.translate(x+8,top+50);c.rotate(-.18);
+      c.strokeStyle=ink;c.lineWidth=2;c.globalAlpha=.78;
+      for(const r of [19,15]){c.beginPath();c.arc(0,0,r,0,7);c.stroke()}
+      c.beginPath();c.moveTo(-8,0);c.lineTo(-3,6);c.lineTo(8,-6);c.stroke();
+      for(let j=-1;j<=1;j++) {c.beginPath();c.moveTo(-19,j*6);c.lineTo(-43,j*6);c.stroke()}
+    }
+    c.restore()
+  }
+  function flyer(x,y,color,f,angle){
+    c.save();c.translate(x,y);c.rotate(Math.PI*angle/180);
+    if(k===1) {
+      c.strokeStyle='#f5ffff';c.lineWidth=1;
+      for(let j=1;j<=3;j++){c.beginPath();c.arc(-13-8*j, j%2?1:-3,4-j,0,7);c.stroke()}
+    } else {
+      c.fillStyle=k===0?'#ffc995':'#fff4d1';
+      c.fillRect(-27,-1,k?8:3,2);c.fillRect(-37,3,k?13:2,2)
+    }
+    c.drawImage(sprite,[0,1,2,1][f]*34,0,34,24,-17,-12,34,24);c.restore()
+  }
+  const noop=()=>{};
+  const game=new WebAssembly.Instance(module,{env:{
+    paint_sky:()=>c.drawImage(bg,0,0),paint_pipe:gates,paint_bird:flyer,
+    paint_stamp:noop,paint_base:noop,paint_art:noop,paint_button:noop,paint_badge:noop,paint_number:noop,
+    paint_scores:noop,paint_veil:noop
+  }}).exports;
+  game.__wasm_call_ctors?.();
+  const state=game.blood_alloc(game.game_size(),16), input=game.blood_alloc(16,16);
+  const phase=()=>game.game_phase(state);
+  const act=key=>{
+    const bytes=new TextEncoder().encode(key);
+    new Uint8Array(game.memory.buffer,input,bytes.length).set(bytes);
+    game.game_action(state,input,bytes.length)
+  };
+  function reset(){game.game_init(state,1,record);act('play');bank=0}
+  reset();
+  function draw(){
+    const p=phase();
+    if(p===1) {
+      // Fixed sample gate in each resting preview. Start from the same seed on tap.
+      c.drawImage(bg,0,0);gates(183,160,260);gates(327,110,210);
+      const clock=reduced.matches?0:performance.now();
+      flyer(74,210+Math.round(Math.sin(clock/175)*5),0,Math.floor(clock/85)%4,0);
+      callout('TAP TO FLY');return
+    }
+    game.game_draw(state,0,0);score=game.game_score(state);record=Math.max(record,score);
+    if(p===5||p===3){
+      c.fillStyle='#120e2d77';c.fillRect(0,0,288,512);
+      label(p===3?'PAUSED':'SCORE  '+score,188,32);
+      if(p===5)label('BEST  '+record,226,21);
+      callout(p===3?'RESUME':['ONE MORE BITE','RETRY','FLY AGAIN'][k])
+    }else label(String(score),48,38)
+  }
+  const api={
+    pause(){if(phase()===2){act('blur');draw()}},
+    tap(){
+      if(active!==api){if(active)active.pause();active=api}
+      if(phase()===5) reset();
+      if(phase()!==4) act('tap');
+      draw();
+    },
+    update(dt){
+      if(mode!==3 || (small.matches&&!card.classList.contains('chosen')))return;
+      if(phase()===1){if(!reduced.matches)draw();return}
+      if(phase()===3||phase()===5)return;
+      bank+=dt*120/1000;
+      while(bank>=1){game.game_tick(state);bank--}
+      draw()
+    }
+  };
+  ui.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    e.preventDefault();ui.focus({preventScroll:true});api.tap()
+  };
+  ui.onclick=e=>{if(e.detail===0)api.tap()};
+  ui.onkeydown=e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();if(!e.repeat)api.tap()}};
+  draw();return api;
+}
+async function setup(){
+  await Promise.all(Array.from(document.querySelectorAll('.icon img,.gate'),read));
+  const module=new WebAssembly.Module(Uint8Array.from(atob('WASM_DATA'),x=>x.charCodeAt(0)));
+  const games=cards.map((card,i)=>makeFlight(card,i,module));
+  document.addEventListener('keydown',e=>{
+    if(mode!==3||e.code!=='Space'||e.defaultPrevented||e.repeat||e.target===choose)return;
+    e.preventDefault();const i=small.matches?choose.selectedIndex:Math.max(0,games.indexOf(active));
+    cards[i].querySelector('.live').focus({preventScroll:true});games[i].tap()
+  });
+  addEventListener('blur',()=>active?.pause());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)active?.pause()});
+  let last=performance.now();
+  function advance(t){
+    for(const game of games)game.update(Math.min(90,Math.max(0,t-last)));
+    last=t;requestAnimationFrame(advance)
+  }
+  requestAnimationFrame(advance)
+}
+setup().catch(err=>{
+  console.warn(String(err));tabs[3].disabled=true;tabs[3].textContent='Offline only';
+  if(mode===3)setMode(0);
+  hint.textContent='Open the downloaded HTML in a browser to fly the sprites.'
+});
+</script></body></html>

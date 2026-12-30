@@ -1,0 +1,133 @@
+namespace mobile
+
+// Native screens use the same source pixels, menus and 120 Hz simulation as Linux.
+// The UI thread owns the handle. Platform code only presents frames and handles
+// one-shot requests for sound, durable storage and the system share sheet.
+pub const IMAGE: u32 = 1
+// Bits 1 through 5 are wing, point, hit, die and swoosh. Bit 10 is the bite.
+pub const SAVE: u32 = 64
+pub const SHARE: u32 = 128
+pub const EXIT: u32 = 256
+pub const MUTED: u32 = 512
+
+pub struct Screen {
+    s: client.Session
+    assets: client.Assets
+    c: client.Canvas = client.Canvas {}
+    width: i32 = 0
+    height: i32 = 0
+    top: i32 = 0
+    side: i32 = 0
+    last: u64 = 0
+    fraction: u64 = 0
+    redraw: bool = true
+}
+
+pub fn open(move data: Vec<u8>, profile: [u8], seed: u32) -> u64 {
+    let .Some(assets) = client.parse_assets(move data) else { return 0 }
+    let saved = client.decode_profile(std.text.from_utf8_slice(profile) ?? "")
+    let s = client.session(seed, saved)
+    s.audio.enabled = true
+    s.audio.native_clips = true
+    let state = Screen { s: move s, assets: move assets }
+    match std.hot.try_box_new(move state) {
+        .Ok(id) => id
+        .Err(_) => 0
+    }
+}
+
+pub fn close(id: u64) { let _ = std.hot.try_box_drop<Screen>(id) }
+
+priv fn compose(mut v: Screen) {
+    v.s.compose_touch(v.c, v.top, v.side)
+}
+
+pub fn resize(id: u64, width: i32, height: i32, top: i32, side: i32) -> i32 {
+    if width <= 0 || height <= 0 || width > 32768 || height > 32768 { return 0 }
+    std.hot.try_with_box_mut<Screen, i32>(id) { v =>
+        v.width = width
+        v.height = height
+        v.c.resize(width, height)
+        v.top = std.num.clamp(top, 0, height/3)*v.c.h/height
+        v.side = std.num.clamp(side, 0, width/3)*v.c.w/width
+        v.s.cancel_touch()
+        v.redraw = true
+        compose(mut v)
+        v.c.w * 65536 + v.c.h
+    } ?? 0
+}
+
+priv fn flags(mut v: Screen) -> u32 {
+    let bits = v.s.audio.cues
+    v.s.audio.cues = 0
+    if v.s.dirty { bits |= SAVE }
+    if v.s.profile.muted { bits |= MUTED }
+    bits
+}
+
+// 0 background, 1 down, 2 up, 3 drag, 4 cancel, 5 system Back.
+priv fn route(mut v: Screen, kind: i32, x: i32, y: i32) -> u32 {
+    let action = ""
+    if kind == 0 {
+        v.last = 0
+        v.s.cancel_touch()
+        action = "blur"
+    } else if kind == 5 {
+        if v.s.game.phase == .Title && v.s.game.panel == .None { return EXIT }
+        action = "back"
+    } else if kind == 4 {
+        v.s.cancel_touch()
+    } else if kind >= 1 && kind <= 3 && v.width > 0 {
+        let px = std.num.clamp(x, -1, v.width)*v.c.w/v.width - v.c.margin
+        let py = std.num.clamp(y, -1, v.height)*v.c.h/v.height - v.c.offset
+        let pointer: client.Pointer = if kind == 1 { .Down } else if kind == 2 { .Up } else { .Move }
+        action = v.s.pointer(pointer, px, py)
+        if kind == 2 { v.s.cancel_touch() }
+    }
+    v.redraw = true
+    if action == "share" { return flags(mut v) | SHARE }
+    if !action.is_empty() {
+        v.s.action(v.assets, action)
+        compose(mut v)
+    }
+    flags(mut v)
+}
+
+pub fn input(id: u64, kind: i32, x: i32, y: i32) -> u32 {
+    std.hot.try_with_box_mut<Screen, u32>(id) { v => route(mut v, kind, x, y) } ?? 0
+}
+
+pub fn score(id: u64) -> i32 {
+    std.hot.try_with_box<Screen, i32>(id) { v => v.s.game.score } ?? 0
+}
+
+pub fn profile(id: u64) -> str {
+    std.hot.try_with_box_mut<Screen, str>(id) { v =>
+        v.s.dirty = false
+        v.s.profile.encode()
+    } ?? ""
+}
+
+// Release the handle before entering UIKit or Android framework code.
+pub fn Screen.frame(mut v: Screen, now: u64) -> u32 {
+    if v.width == 0 { return 0 }
+    let previous = v.last
+    v.last = now
+    let moving = v.s.game.phase != .Paused && v.s.game.panel == .None
+    if previous > 0 && now > previous && moving {
+        v.fraction += std.num.min(now-previous, 100000000) * 120
+        while v.fraction >= 1000000000 {
+            v.s.tick(v.assets)
+            v.fraction -= 1000000000
+            v.redraw = true
+        }
+    }
+    let result = flags(mut v)
+    if !v.redraw { return result }
+    compose(mut v)
+    v.c.paint(v.assets, v.s)
+    v.redraw = false
+    result | IMAGE
+}
+
+pub fn Screen.pixels(v: Screen) -> [u8] from { v } { v.c.pixels }

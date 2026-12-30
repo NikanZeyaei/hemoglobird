@@ -1,0 +1,36 @@
+namespace hemoglobird
+
+priv extern service Canvas {
+    fn stamp(name: [u8], x: i32, y: i32) = "paint_stamp"
+    fn sky(night: i32) = "paint_sky"
+    fn pipe(x: i32, top: i32, bottom: i32, red: i32) = "paint_pipe"
+    fn base(scroll: i32) = "paint_base"
+    fn bird(x: i32, y: i32, color: i32, frame: i32, angle: i32, scale: f64) = "paint_bird"
+    fn art(name: [u8], y: i32, scale: f64) = "paint_art"
+    fn button(name: [u8], x: i32, y: i32, w: i32, h: i32) = "paint_button"
+    fn number(n: i32, x: i32, y: i32, small: i32) = "paint_number"
+    fn veil(opacity: f64) = "paint_veil"
+    fn badge(kind: i32, y: i32, age: i32) = "paint_badge"
+    fn scores() = "paint_scores"
+}
+
+@export("game_draw")
+pub fn game_draw(g: Game, margin: i32, top_edge: i32) needs { Canvas } {
+    let scene = Scene {}
+    compose(mut scene, g, margin, top_edge)
+    for cmd in scene.commands {
+        match cmd {
+            .Stamp { name, x, y } => Canvas.stamp(name, x, y)
+            .Sky { night } => Canvas.sky(night)
+            .Pipe { x, top, bottom, red } => Canvas.pipe(x, top, bottom, red)
+            .Base { scroll } => Canvas.base(scroll)
+            .Bird { x, y, color, frame, angle, scale } => Canvas.bird(x, y, color, frame, angle, scale)
+            .Art { name, y, scale } => Canvas.art(name, y, scale)
+            .Button { name, x, y, w, h } => Canvas.button(name, x, y, w, h)
+            .Number { n, x, y, small } => Canvas.number(n, x, y, small)
+            .Veil { opacity } => Canvas.veil(opacity)
+            .Badge { kind, y, age } => Canvas.badge(kind, y, age)
+            .Scores => Canvas.scores()
+        }
+    }
+}

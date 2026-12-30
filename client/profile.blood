@@ -1,0 +1,62 @@
+namespace client
+
+@derive(Copy)
+pub struct Profile {
+    scores: [i32; 5] = [0, 0, 0, 0, 0]
+    count: u64 = 0
+    rating: i32 = 0
+    pub muted: bool = false
+}
+
+pub fn profile_path() -> str needs { std.sys.Env } {
+    let dir = std.os.env("XDG_DATA_HOME") ?? ""
+    if dir.is_empty() {
+        let home = std.os.env("HOME") ?? ""
+        if home.is_empty() { return "" }
+        dir = "$home/.local/share"
+    }
+    "$dir/hemoglobird/profile"
+}
+
+// Keep the v1 profile so upgrades preserve the five best runs and preferences.
+pub fn decode_profile(data: str) -> Profile {
+    let fields = data.trim().split(" ")
+    if fields.len() != 9 || fields[0] != "v1" { return Profile {} }
+    let mute = std.num.parse_i32(fields[1]) ?? -1
+    let rating = std.num.parse_i32(fields[2]) ?? -1
+    let count = std.num.parse_u64(fields[3]) ?? 6
+    if mute < 0 || mute > 1 || rating < 0 || rating > 5 || count > 5 { return Profile {} }
+    let p = Profile { muted: mute == 1, rating, count }
+    for i in 0..count {
+        let n = std.num.parse_i32(fields[i + 4]) ?? -1
+        if n < 0 || n > 9999999 || (i > 0 && n > p.scores[i-1]) { return Profile {} }
+        p.scores[i] = n
+    }
+    p
+}
+
+pub fn Profile.encode(p: Profile) -> str {
+    let muted: i32 = if p.muted { 1 } else { 0 }
+    let text = "v1 $muted ${p.rating} ${p.count}"
+    for n in p.scores { text.push(" $n") }
+    text.push("\n")
+    move text
+}
+
+pub fn Profile.save(p: Profile, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if path.is_empty() { return }
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+    std.sys.Fs.write_atomic(path, p.encode())?
+}
+
+pub fn Profile.record(mut p: Profile, score: i32) {
+    let pos = p.count
+    while pos > 0 && score > p.scores[pos-1] {
+        if pos < 5 { p.scores[pos] = p.scores[pos-1] }
+        pos -= 1
+    }
+    if pos < 5 {
+        p.scores[pos] = score
+        if p.count < 5 { p.count += 1 }
+    }
+}

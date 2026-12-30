@@ -1,0 +1,28 @@
+#!/bin/sh
+# Build a local Clang prefix so Blood can validate the headers of pkg/ui.
+set -eu
+prefix="$PWD/build/wgpu"
+mkdir -p "$prefix/bin" "$prefix/lib/clang" "$prefix/include"
+case "$(uname -m)" in
+    x86_64) sha=95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a ;;
+    *) echo 'The packaged wgpu-native build targets Linux x86-64.' >&2; exit 1 ;;
+esac
+version=v29.0.1.1
+if [ ! -f "$prefix/wgpu.zip" ]; then
+    curl -fsSL --retry 3 "https://github.com/gfx-rs/wgpu-native/releases/download/$version/wgpu-linux-x86_64-release.zip" -o "$prefix/wgpu.tmp"
+    mv "$prefix/wgpu.tmp" "$prefix/wgpu.zip"
+fi
+echo "$sha  $prefix/wgpu.zip" | sha256sum -c -
+unzip -oq "$prefix/wgpu.zip" 'include/*' 'lib/libwgpu_native.so' -d "$prefix"
+install -m 755 tools/native-clang "$prefix/bin/native-clang"
+# Clang's built-in headers may live outside the system search paths.
+mkdir -p "$prefix/lib/clang/resource/include"
+cp -RL "$(clang -print-resource-dir)/include/." "$prefix/lib/clang/resource/include/"
+# Optional unpacked development files for machines without system packages.
+if [ -s build/native-prefix ]; then
+    sys=$(cat build/native-prefix)
+    arch=$(gcc -dumpmachine)
+    cp -RL "$sys/include/." "$prefix/include/"
+    if [ -d "$sys/include/$arch" ]; then cp -RL "$sys/include/$arch/." "$prefix/include/"; fi
+    echo "$sys/lib/$arch" > "$prefix/lib-path"
+fi

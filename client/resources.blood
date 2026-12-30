@@ -1,0 +1,47 @@
+namespace client
+
+// The pack stores tightly packed RGBA sprites and stereo signed 16-bit PCM.
+// Every region references the same immutable buffer for the life of the window.
+@derive(Copy)
+pub struct Region {
+    start: u64 = 0
+    size: u64 = 0
+    w: i32 = 0
+    h: i32 = 0
+}
+
+pub struct Assets {
+    pub data: Vec<u8>
+    index: Map<str, Region>
+}
+
+pub fn load_assets(path: str) -> Option<Assets> needs { std.sys.Fs } {
+    let bytes = std.sys.Fs.read(path) ?? []
+    parse_assets(move bytes)
+}
+
+pub fn parse_assets(move bytes: Vec<u8>) -> Option<Assets> {
+    let index = Map.new<str, Region>()
+    {
+        let r = std.bytes.Reader.new(bytes)
+        if r.u32_le()? != 0x31424748 { return .None }
+        while !r.is_empty() {
+            let length = r.u8()?.to_u64()
+            let w = r.u16_le()?.to_i32()
+            let h = r.u16_le()?.to_i32()
+            let n = r.u32_le()?.to_u64()
+            let key = std.text.from_utf8_slice(r.take(length)?) ?? ""
+            if key.is_empty() || n % 4 != 0 { return .None }
+            if w > 0 && n != w.to_u64() * h.to_u64() * 4 { return .None }
+            let start = r.pos()
+            let _ = r.take(n)?
+            index.insert(move key, Region { start, size: n, w, h })
+        }
+    }
+    if !index.contains("background-day") || !index.contains("ruby-midflap") { return .None }
+    .Some(Assets { data: move bytes, index: move index })
+}
+
+pub fn Assets.region(a: Assets, key: str) -> Region {
+    a.index.get(key) ?? Region {}
+}

@@ -1,0 +1,4 @@
+Package {
+    name: "client"
+    deps: [Dep { name: "hemoglobird", allow_ffi: true }]
+}

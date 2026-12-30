@@ -1,0 +1,118 @@
+namespace client
+
+pub struct Session {
+    pub game: hemoglobird.Game
+    pub profile: Profile
+    scene: hemoglobird.Scene = hemoglobird.Scene {}
+    pub audio: Mixer = Mixer {}
+    pub focus: str = ""
+    hover: str = ""
+    pressed: str = ""
+    pub fullscreen: bool = false
+    pub dirty: bool = false
+    pub notice: str = ""
+    pub until: u64 = 0
+}
+
+pub fn session(seed: u32, p: Profile) -> Session {
+    Session { game: hemoglobird.new_game(seed, p.scores[0]), profile: p }
+}
+
+pub fn Session.message(mut s: Session, text: str) {
+    s.notice = text.clone()
+    s.until = std.perf.now_ns() + 1600000000
+}
+
+priv fn sound(mut s: Session, a: Assets, cue: hemoglobird.Sound) {
+    if !s.profile.muted && s.audio.enabled && cue != .Silent {
+        s.audio.queue(cue, a)
+    }
+}
+
+pub fn Session.tick(mut s: Session, a: Assets) {
+    let cue = hemoglobird.step(mut s.game)
+    if cue == .Hit {
+        s.profile.record(s.game.score)
+        s.dirty = true
+    }
+    sound(mut s, a, cue)
+}
+
+pub fn Session.action(mut s: Session, a: Assets, id: str) {
+    s.notice = ""
+    s.focus = ""
+    s.pressed = ""
+    if id == "audio" {
+        s.profile.muted = !s.profile.muted
+        s.dirty = true
+        s.audio.voices.clear()
+        s.audio.cues = 0
+        if !s.audio.enabled { s.message("silent") }
+        else { sound(mut s, a, .Wing) }
+    } else if id.starts_with("star") {
+        s.profile.rating = id.byte(4).to_i32() - 48
+        s.dirty = true
+        sound(mut s, a, .Point)
+    } else {
+        let key = if id == "resume" { "pause" } else if id == "homeIcon" { "home" }
+            else if id == "retry" { "play" } else { id.clone() }
+        let cue = hemoglobird.act(mut s.game, key)
+        sound(mut s, a, cue)
+    }
+}
+
+pub fn Session.compose(mut s: Session, c: Canvas) {
+    hemoglobird.compose(mut s.scene, s.game, c.margin, -c.offset)
+}
+
+pub fn Session.compose_touch(mut s: Session, c: Canvas, top: i32, side: i32) {
+    hemoglobird.compose(mut s.scene, s.game, c.margin, top-c.offset, true, side)
+}
+
+pub fn Session.cancel_touch(mut s: Session) {
+    s.hover = ""
+    s.pressed = ""
+}
+
+pub fn Session.target(s: Session, px: i32, py: i32) -> str {
+    for cmd in s.scene.commands {
+        if cmd is .Button { name, x, y, w, h } {
+            if px >= x-w/2 && px < x+w/2 && py >= y-h/2 && py < y+h/2 { return name.clone() }
+        }
+    }
+    ""
+}
+
+pub fn Session.focus_next(mut s: Session, reverse: bool) {
+    let buttons: Vec<str> = []
+    let current: u64 = 0
+    for cmd in s.scene.commands {
+        if cmd is .Button { name, .. } {
+            if name == s.focus { current = buttons.len() }
+            buttons.push(name.clone())
+        }
+    }
+    let n = buttons.len()
+    if n == 0 { return }
+    if s.focus.is_empty() { current = if reverse { 0 } else { n-1 } }
+    let next = if reverse { (current+n-1)%n } else { (current+1)%n }
+    s.focus = buttons[next].clone()
+    s.hover = ""
+}
+
+@derive(Eq, Copy)
+pub enum Pointer { Down, Up, Move }
+
+pub fn Session.pointer(mut s: Session, kind: Pointer, x: i32, y: i32) -> str {
+    s.focus = ""
+    s.hover = s.target(x, y)
+    if kind == .Down {
+        s.pressed = s.hover.clone()
+        if s.pressed.is_empty() { return "tap" }
+    } else if kind == .Up {
+        let hit = s.hover == s.pressed
+        s.pressed = ""
+        if hit { return s.hover.clone() }
+    }
+    ""
+}

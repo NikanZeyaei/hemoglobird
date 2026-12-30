@@ -1,0 +1,217 @@
+namespace client
+
+// Keep the simulation in source pixels. Wide windows reveal more scenery,
+// while tall windows add sky and ground above and below the portrait frame.
+pub struct Canvas {
+    pub w: i32 = 288
+    pub h: i32 = 512
+    pub margin: i32 = 0
+    pub offset: i32 = 0
+    pub pixels: Vec<u8> = []
+}
+
+pub fn Canvas.resize(mut c: Canvas, width: i32, height: i32) {
+    let scale = std.f64.min(width.to_f64() / 288.0, height.to_f64() / 512.0)
+    c.margin = std.num.clamp(((width.to_f64() / scale - 288.0) / 2.0).round().to_i32(), 0, 1904)
+    c.offset = std.num.clamp(((height.to_f64() / scale - 512.0) / 2.0).round().to_i32(), 0, 1792)
+    c.w = 288 + 2 * c.margin
+    c.h = 512 + 2 * c.offset
+    c.pixels.resize_u8((c.w * c.h * 4).to_u64(), 0)
+}
+
+priv fn Canvas.at(c: Canvas, x: i32, y: i32) -> u64 {
+    ((y + c.offset) * c.w + x + c.margin).to_u64() * 4
+}
+
+priv fn blend(mut dst: Vec<u8>, at: u64, color: u32, alpha: u32) {
+    if alpha == 0 { return }
+    if alpha == 255 {
+        dst.put_u32_le(at, color)
+        return
+    }
+    let old = std.bytes.load_u32_le(dst, at)
+    let rb = (((old & 0xff00ff) * (256-alpha) + (color & 0xff00ff) * alpha) >> 8) & 0xff00ff
+    let green = (((old & 0xff00) * (256-alpha) + (color & 0xff00) * alpha) >> 8) & 0xff00
+    dst.put_u32_le(at, 0xff000000 | rb | green)
+}
+
+priv fn Canvas.fill(mut c: Canvas, x: i32, y: i32, w: i32, h: i32, rgba: u32) {
+    for j in std.num.max(y, -c.offset)..std.num.min(y+h, 512+c.offset) {
+        for i in std.num.max(x, -c.margin)..std.num.min(x+w, 288+c.margin) {
+            let pos = c.at(i, j)
+            c.pixels.put_u32_le(pos, rgba)
+        }
+    }
+}
+
+// The two opaque layers repeat horizontally, so copy their visible scanlines.
+priv fn Canvas.tile(mut c: Canvas, a: Assets, key: str, x: i32, y: i32, top: i32, bottom: i32) {
+    let tile = a.region(key)
+    if tile.w == 0 { return }
+    let left = x
+    while left > -c.margin { left -= tile.w }
+    while left < 288 + c.margin {
+        let x0 = std.num.max(-c.margin, left)
+        let n = std.num.min(left + tile.w, 288 + c.margin) - x0
+        if n > 0 {
+            for row in top..bottom {
+                let sy = std.num.clamp(row - y, 0, tile.h - 1)
+                let src = tile.start + (sy * tile.w + x0 - left).to_u64() * 4
+                let dst = c.at(x0, row)
+                c.pixels.copy_from_slice(dst, a.data, src, n.to_u64() * 4)
+            }
+        }
+        left += tile.w
+    }
+}
+
+priv fn Canvas.blit(mut c: Canvas, a: Assets, src: Region, x: i32, y: i32, w: i32, h: i32, flip: bool = false) {
+    if src.w == 0 || w <= 0 || h <= 0 { return }
+    let x0 = std.num.max(x, -c.margin)
+    let x1 = std.num.min(x + w, 288 + c.margin)
+    if x1 <= x0 { return }
+    let y0 = if flip { -c.offset } else { std.num.max(y, -c.offset) }
+    for row in y0..std.num.min(y+h, 512+c.offset) {
+        let sy = std.num.max(0, (row - y) * src.h / h)
+        if flip { sy = src.h - 1 - sy }
+        let input = src.start + (sy * src.w).to_u64() * 4
+        let out = c.at(x0, row)
+        for col in x0..x1 {
+            let sx = if w == src.w { col - x } else { ((col-x)*2+1) * src.w / (2*w) }
+            let rgba = std.bytes.load_u32_le(a.data, input + sx.to_u64() * 4)
+            blend(mut c.pixels, out, rgba, rgba >> 24)
+            out += 4
+        }
+    }
+}
+
+priv fn Canvas.sprite(mut c: Canvas, a: Assets, key: str, x: i32, y: i32) {
+    let src = a.region(key)
+    c.blit(a, src, x, y, src.w, src.h)
+}
+
+priv fn Canvas.bird(mut c: Canvas, a: Assets, x: i32, y: i32, color: i32, frame: i32, angle: i32, scale: f64) {
+    let colors = ["ruby", "cherry", "scarlet"]
+    let wings = ["up", "mid", "down", "mid"]
+    let src = a.region("${colors[color.to_u64()]}-${wings[frame.to_u64()]}flap")
+    if angle == 0 {
+        let w = (34.0 * scale).to_i32()
+        let h = (24.0 * scale).to_i32()
+        c.blit(a, src, x-w/2, y-h/2, w, h)
+        return
+    }
+    let rad = angle.to_f64() * 0.017453292519943295
+    let co = std.f64.cos(rad)
+    let si = std.f64.sin(rad)
+    // Inverse rotation samples every destination pixel, including the wing tips.
+    for j in -21i32..21i32 {
+        if y+j < -c.offset || y+j >= 512+c.offset { continue }
+        for i in -21i32..21i32 {
+            let dx = i.to_f64() + 0.5
+            let dy = j.to_f64() + 0.5
+            let u = (17.0 + dx*co + dy*si).floor().to_i32()
+            let v = (12.0 - dx*si + dy*co).floor().to_i32()
+            if u < 0 || v < 0 || u >= src.w || v >= src.h { continue }
+            let rgba = std.bytes.load_u32_le(a.data, src.start + (v*src.w+u).to_u64()*4)
+            let pos = c.at(x+i, y+j)
+            blend(mut c.pixels, pos, rgba, rgba >> 24)
+        }
+    }
+}
+
+priv fn Canvas.art(mut c: Canvas, a: Assets, name: str, y: i32, scale: f64) {
+    let src = a.region(name)
+    let w = (src.w.to_f64()*scale).round().to_i32()
+    let h = (src.h.to_f64()*scale).round().to_i32()
+    c.blit(a, src, 144-w/2, y, w, h)
+}
+
+priv fn Canvas.number(mut c: Canvas, a: Assets, n: i32, x: i32, y: i32, small: bool) {
+    let digits = "$n"
+    let scale = if small { 0.5 } else { std.f64.min(1.0, 220.0/(digits.len().to_f64()*26.0)) }
+    let width = -2.0 * scale
+    for i in 0..digits.len() {
+        width += (a.region(digits[i..i+1]).w + 2).to_f64()*scale
+    }
+    let left = x.to_f64() - (if small { width } else { width/2.0 })
+    for i in 0..digits.len() {
+        let src = a.region(digits[i..i+1])
+        c.blit(a, src, left.round().to_i32(), y, (src.w.to_f64()*scale).round().to_i32(), (36.0*scale).round().to_i32())
+        left += (src.w+2).to_f64()*scale
+    }
+}
+
+priv fn Canvas.badge(mut c: Canvas, a: Assets, kind: i32, y: i32, age: i32) {
+    c.sprite(a, "seal$kind", 170, y-29)
+    if kind == 0 { return }
+    let t = age/7
+    if t % 6 < 3 {
+        let angle = (t/6).to_f64() * 2.4
+        let dx = 199 + (22.0*std.f64.cos(angle)).round().to_i32()
+        let dy = y + (22.0*std.f64.sin(angle)).round().to_i32()
+        let r: i32 = if t%6 == 1 { 5 } else { 2 }
+        c.fill(dx-r, dy-1, 2*r, 2, 0xffffffff)
+        c.fill(dx-1, dy-r, 2, 2*r, 0xffffffff)
+    }
+}
+
+priv fn Canvas.scores(mut c: Canvas, a: Assets, p: Profile) {
+    c.sprite(a, "board", 27, 90)
+    for i in 0..5u64 {
+        let y = 173 + i.to_i32()*30
+        if i >= p.count {
+            c.sprite(a, "dash", 214, y)
+        } else {
+            let score = p.scores[i]
+            if score >= 10 {
+                let kind = std.num.min(4, score/10)
+                c.sprite(a, "rank$kind", 85, y-3)
+            }
+            c.number(a, score, 225, y-2, true)
+        }
+    }
+}
+
+priv fn button_key(s: Session, name: str, w: i32) -> str {
+    let star = name.starts_with("star")
+    let id = if star { "star1" } else { name.clone() }
+    let active = (star && s.profile.rating >= name.byte(4).to_i32()-48)
+        || (name == "audio" && s.profile.muted) || (name == "full" && s.fullscreen)
+    let on: i32 = if active { 1 } else { 0 }
+    let hot = s.hover == name || s.focus == name
+    let state = if !hot { "normal" } else if s.pressed == name { "down" } else { "hot" }
+    "$id-$w-$on-$state"
+}
+
+pub fn Canvas.paint(mut c: Canvas, a: Assets, s: Session) {
+    for cmd in s.scene.commands {
+        match cmd {
+            .Stamp { name, x, y } => {
+                let src = a.region(name)
+                c.blit(a, src, x-src.w/2, y-src.h/2, src.w, src.h)
+            }
+            .Sky { night } => {
+                let key = if night == 1 { "background-night" } else { "background-day" }
+                c.tile(a, key, 0, 0, -c.offset, 400)
+            }
+            .Pipe { x, top, bottom, red } => {
+                let pipe = a.region("jaw$red")
+                c.blit(a, pipe, x-26, bottom, 52, 320)
+                c.blit(a, pipe, x-26, top-320, 52, 320, true)
+            }
+            .Base { scroll } => c.tile(a, "base", -c.margin-scroll, 400, 400, 512+c.offset)
+            .Bird { x, y, color, frame, angle, scale } => c.bird(a, x, y, color, frame, angle, scale)
+            .Art { name, y, scale } => c.art(a, name, y, scale)
+            .Number { n, x, y, small } => c.number(a, n, x, y, small == 1)
+            .Badge { kind, y, age } => c.badge(a, kind, y, age)
+            .Button { name, x, y, w, h } => c.sprite(a, button_key(s, name, w), x-w/2, y-h/2-2)
+            .Scores => c.scores(a, s.profile)
+            .Veil { opacity } => {
+                let color: u32 = if opacity < 0.0 { 0xff281421 } else { 0xffffffff }
+                let alpha = (opacity.abs()*255.0).round().to_u32()
+                for i in 0..c.pixels.len()/4 { blend(mut c.pixels, i*4, color, alpha) }
+            }
+        }
+    }
+    if !s.notice.is_empty() { c.sprite(a, s.notice, 40, 36-c.offset) }
+}

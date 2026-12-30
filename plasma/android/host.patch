@@ -1,0 +1,24 @@
+--- a/dev/bloodnative/tour/MainActivity.java
++++ b/dev/bloodnative/tour/MainActivity.java
+@@ -13,7 +13,7 @@
+ import java.util.Map;
+ import org.json.*;
+ 
+-public final class MainActivity extends Activity {
++public class MainActivity extends Activity {
+     private Engine engine;
+     private java.util.Set<String> disabled = java.util.Collections.emptySet();
+ 
+--- a/dev/bloodnative/tour/Renderer.java
++++ b/dev/bloodnative/tour/Renderer.java
+@@ -241,6 +241,10 @@
+         Context context = root.getContext();
+         View view;
+         switch(n.kind) {
++            case "Hemoglobird":
++                return ((PlasmaActivity)context).mount(str(n,"value"),
++                    value -> send(n,"topSave","value",value),
++                    score -> send(n,"topShare","score",score));
+             case "RNSVGSvgViewAndroid": view = new Vector(context,n); break;
+             case "Paragraph": view = new TextView(context); break;
+             case "AndroidTextInput": return new Field(n);

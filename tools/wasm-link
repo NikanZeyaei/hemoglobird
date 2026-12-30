@@ -1,0 +1,4 @@
+#!/bin/sh
+# Only these canvas primitives may be resolved by the browser at load time.
+set -eu
+exec wasm-ld --allow-undefined-file="$(dirname "$0")/canvas.imports" "$@"

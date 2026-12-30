@@ -1,0 +1,240 @@
+namespace hemoglobird
+
+// The web and native renderers consume the same ordered drawing commands.
+// Coordinates are relative to the 288 x 512 portrait playfield.
+pub enum Draw {
+    Stamp { name: str, x: i32, y: i32 }
+    Sky { night: i32 }
+    Pipe { x: i32, top: i32, bottom: i32, red: i32 }
+    Base { scroll: i32 }
+    Bird { x: i32, y: i32, color: i32, frame: i32, angle: i32, scale: f64 }
+    Art { name: str, y: i32, scale: f64 }
+    Button { name: str, x: i32, y: i32, w: i32, h: i32 }
+    Number { n: i32, x: i32, y: i32, small: i32 }
+    Veil { opacity: f64 }
+    Badge { kind: i32, y: i32, age: i32 }
+    Scores
+}
+
+pub struct Scene { pub commands: Vec<Draw> = [] }
+
+priv fn Scene.sky(mut out: Scene, night: i32) {
+    out.commands.push(.Sky { night })
+}
+
+priv fn Scene.pipe(mut out: Scene, x: i32, top: i32, bottom: i32, red: i32) {
+    out.commands.push(.Pipe { x, top, bottom, red })
+}
+
+priv fn Scene.base(mut out: Scene, scroll: i32) {
+    out.commands.push(.Base { scroll })
+}
+
+priv fn Scene.bird(mut out: Scene, x: i32, y: i32, color: i32, frame: i32, angle: i32, scale: f64) {
+    out.commands.push(.Bird { x, y, color, frame, angle, scale })
+}
+
+priv fn Scene.art(mut out: Scene, name: str, y: i32, scale: f64) {
+    out.commands.push(.Art { name: name.clone(), y, scale })
+}
+
+priv fn Scene.button(mut out: Scene, name: str, x: i32, y: i32, w: i32, h: i32) {
+    out.commands.push(.Button { name: name.clone(), x, y, w, h })
+}
+
+priv fn Scene.number(mut out: Scene, n: i32, x: i32, y: i32, small: i32) {
+    out.commands.push(.Number { n, x, y, small })
+}
+
+priv fn Scene.veil(mut out: Scene, opacity: f64) {
+    out.commands.push(.Veil { opacity })
+}
+
+priv fn Scene.badge(mut out: Scene, kind: i32, y: i32, age: i32) {
+    out.commands.push(.Badge { kind, y, age })
+}
+
+priv fn Scene.scores(mut out: Scene) {
+    out.commands.push(.Scores)
+}
+
+priv fn Scene.stamp(mut out: Scene, name: str, x: i32, y: i32) {
+    out.commands.push(.Stamp { name: name.clone(), x, y })
+}
+
+// At 44px behind the bird even the trailing wing has cleared the 26px half-gate.
+priv const BITE_START: i32 = 44
+priv const BITE_END: i32 = 56
+
+priv fn pair(mut out: Scene, x: i32, center: i32, red: i32, behind: i32 = 0) {
+    let bite = std.num.clamp(behind - BITE_START, 0, BITE_END - BITE_START)
+    let half = GAP / 2 - (GAP / 2) * bite / (BITE_END - BITE_START)
+    let style = red + (if behind >= BITE_START { 2 } else { 0 })
+    out.pipe(x, center - half, center + half, style)
+}
+
+priv fn course(mut out: Scene, g: Game, bird: i32, margin: i32) {
+    let start = bird + FIRST - g.travel
+    let i = std.num.max(0, (-margin - start - 26) / SPACING)
+    while start + i * SPACING <= 314 + margin {
+        let x = start + i * SPACING
+        pair(mut out, x, gap_center(g, i), g.night, bird-x)
+        i += 1
+    }
+}
+
+priv fn tools(mut out: Scene, right: i32, top: i32, touch: bool) {
+    if touch {
+        out.button("audio", right - 30, top + 29, 36, 36)
+        return
+    }
+    out.button("audio", right - 74, top + 29, 36, 36)
+    out.button("full", right - 30, top + 29, 36, 36)
+}
+
+priv fn menu(mut out: Scene, g: Game) {
+    let lift = bob(g.age)
+    out.art("halo", 121, 1.0)
+    out.art("title", 48, 1.0)
+    let drip = g.age % 250
+    if drip < 51 {
+        out.stamp("drop", 221, 141 + drip*drip/16)
+    }
+    let frame = if g.wing >= 30 { 1 } else { g.wing / 10 }
+    out.art("portrait$frame", 158 + lift, 2.0)
+    out.button("play", 144, 321, 180, 54)
+    out.button("scores", 115, 380, 46, 46)
+    out.button("rate", 173, 380, 46, 46)
+    out.art("credit", 437, 1.0)
+}
+
+priv fn results(mut out: Scene, g: Game, bird: i32) {
+    let t = g.age
+    out.veil(-0.38)
+    let slide = std.num.max(0, 49 - t)
+    let y = 119 + slide * slide / 4
+    if t >= 8 { out.art("card", y, 1.0) }
+    let duration = std.num.clamp(g.score * 3, 1, 81)
+    let elapsed = std.num.clamp(t - 49, 0, duration)
+    let count = g.score * elapsed / duration
+    if t >= 14 {
+        let best = std.num.max(g.best, count)
+        out.number(count, 92 + "$count".len().to_i32()*13/2, y + 86, 1)
+        out.number(best, 92 + "$best".len().to_i32()*13/2, y + 129, 1)
+        if count > g.best { out.art("new", y + 68, 1.0) }
+    }
+    // The same drop that hits the ground rises into the receipt's wax seal.
+    if t < 54 {
+        let flight = std.num.clamp(t-15, 0, 39)
+        let x = bird + (199-bird)*flight/39
+        let lift = 4*flight*(39-flight)/15
+        out.stamp("puddle", x, 389 - 156*flight/39 - lift)
+    } else {
+        out.badge(medal(g.score), y + 114, t)
+    }
+    if t >= 65 {
+        out.button("retry", 144, 331, 218, 52)
+        out.button("home", 86, 394, 44, 44)
+        out.button("scores", 144, 394, 44, 44)
+        out.button("share", 202, 394, 44, 44)
+    }
+}
+
+priv fn spray(mut out: Scene, x: i32, y: i32, age: i32) {
+    if age >= 41 { return }
+    for i in 0i32..8 {
+        let dx = (i*5 % 9)-4
+        let dy = (i*7 % 10)+3
+        let px = x + dx*age/2
+        let py = y - dy*age/3 + age*age/11
+        if py < 399 { out.stamp(if i%3 == 0 { "drop" } else { "bead" }, px, py) }
+    }
+}
+
+priv fn overlay(mut out: Scene, panel: Panel) {
+    out.veil(-0.36)
+    if panel == .Scores {
+        out.scores()
+        out.button("back", 144, 380, 100, 44)
+    } else {
+        out.art("rating", 158, 1.0)
+        out.button("star1", 64, 226, 38, 40)
+        out.button("star2", 104, 226, 38, 40)
+        out.button("star3", 144, 226, 38, 40)
+        out.button("star4", 184, 226, 38, 40)
+        out.button("star5", 224, 226, 38, 40)
+        out.button("back", 144, 326, 100, 44)
+    }
+}
+
+pub fn compose(mut out: Scene, g: Game, margin: i32, top: i32, touch: bool = false, side: i32 = 0) {
+    out.commands.clear()
+    let bird = 74 - std.num.min(56, margin / 3)
+    let wide = margin >= 104
+    out.sky(g.night)
+    if g.phase != .Title { out.stamp("moon", 55, 119) }
+    if g.phase == .Title {
+        // Extend the skyline and frame the title on landscape screens.
+        if wide {
+            let offset = (margin + 144) * 2 / 3
+            pair(mut out, 144 - offset, 163, 0)
+            pair(mut out, 144 + offset, 242, 0)
+        }
+    } else if g.phase != .Ready {
+        course(mut out, g, bird, margin)
+    }
+    out.base(g.ground)
+    if g.panel != .None {
+        overlay(mut out, g.panel)
+        return
+    }
+    if g.phase != .Title {
+        let wing = if g.phase == .Falling || g.phase == .Results || g.angle > 45 { 1 } else { g.wing / 10 }
+        if g.phase == .Flight && g.since_flap < 30 {
+            let age = g.since_flap
+            out.stamp("bead", bird-14-age, g.flap_y+age*age/38)
+            if age > 4 { out.stamp("mist", bird-11-age*3/2, g.flap_y+age/4) }
+        }
+        if g.phase == .Falling {
+            spray(mut out, bird, g.impact_y, g.age)
+            if g.age < 6 { out.stamp("pop", bird, g.impact_y) }
+        }
+        if g.phase == .Falling && g.y >= FLOOR {
+            out.stamp("puddle", bird, 389)
+        } else if g.phase != .Results {
+            out.bird(bird, g.y.round().to_i32(), g.color, wing, g.angle, 1.0)
+        }
+    }
+    let right = 288 + margin - side
+    match g.phase {
+        .Title => {
+            menu(mut out, g)
+            tools(mut out, right, top, touch)
+        }
+        .Ready => {
+            out.number(0, 144, 51, 0)
+            out.art("ready", 121, 1.0)
+            out.art("tap", 252, 1.0)
+            out.button("homeIcon", 30 - margin + side, top + 29, 36, 36)
+            tools(mut out, right, top, touch)
+        }
+        .Flight => {
+            out.number(g.score, 144, 51, 0)
+            out.button("pause", 30 - margin + side, top + 29, 36, 36)
+        }
+        .Paused => {
+            out.veil(-0.38)
+            out.art("paused", 159, 1.0)
+            out.button("resume", 144, 241, 122, 54)
+            out.button("home", 144, 304, 90, 36)
+            tools(mut out, right, top, touch)
+        }
+        .Falling => {
+            out.number(g.score, 144, 51, 0)
+        }
+        .Results => {
+            results(mut out, g, bird)
+            if g.age >= 65 { tools(mut out, right, top, touch) }
+        }
+    }
+}

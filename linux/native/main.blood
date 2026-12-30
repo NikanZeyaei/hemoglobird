@@ -1,0 +1,159 @@
+namespace desktop.native
+
+priv fn key(mut s: client.Session, code: i32, shift: bool) -> str {
+    match ui.engine.mac_key(code) {
+        .Tab => {
+            s.focus_next(shift)
+            ""
+        }
+        .Space | .Enter => if s.focus.is_empty() { "tap" } else { s.focus.clone() }
+        .Up => "tap"
+        .Escape => "back"
+        .Char { ch } => match ch {
+            112 | 80 => "pause"
+            109 | 77 => "audio"
+            102 | 70 => "full"
+            _ => ""
+        }
+        _ => ""
+    }
+}
+
+
+// The UI owns one live image. The Blood scene supplies the pixels and hit targets.
+priv fn draw(image: ui.ImageId, mut v: ui.View<u8>) {
+    let size = v.vp()
+    v.image("game", size, image)
+}
+
+priv fn on_resize(mut _image: ui.ImageId, move _msg: u8, move cmds: ui.Cmds<u8>) -> ui.Cmds<u8> {
+    move cmds
+}
+
+priv fn handle(mut s: client.Session, a: client.Assets, mut sh: ui.Window, id: str) needs { ui.WindowHost } {
+    if id == "full" {
+        if ui.WindowHost.toggle_fullscreen(sh.host_handle()) != 0 { s.fullscreen = !s.fullscreen }
+    } else if id == "share" {
+        let text = "I scored ${s.game.score} in Hemoglobird! Can you beat it?"
+        s.message(if sh.clipboard_write(text) { "copied" } else { "copyError" })
+    } else {
+        s.action(a, id)
+    }
+}
+
+priv fn run(a: client.Assets, path: str, mut s: client.Session) -> u8 needs { ui.WindowHost, Pcm, std.sys.Fs, std.sys.Stdio } {
+    let width: i32 = 1024
+    let height: i32 = 640
+    let sh = ui.Window.open(width.to_f32(), height.to_f32(), "Hemoglobird", .Dark, .Standard {})
+    if !sh.is_open() {
+        std.sys.Stdio.eprintln("Cannot open Hemoglobird. Check your X11 or Wayland desktop and Vulkan driver.")
+        return 2
+    }
+    defer sh.close()
+    let _ = sh.set_min_size(288.0, 320.0)
+    let device = open_audio()
+    s.audio.enabled = device != 0
+    defer { if device != 0 { let _ = Pcm.close(device) } }
+    let view = ui.Scene.open<u8>(16, width.to_f32(), height.to_f32())
+    let image = ui.ImageId.none()
+    let canvas = client.Canvas {}
+    canvas.resize(width, height)
+    s.compose(canvas)
+    let events = Vec.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let last = std.perf.now_ns()
+    let pending: u64 = 0
+    let deadline = last
+    loop {
+        let before = std.perf.now_ns()
+        let wait = if deadline > before { (deadline-before+999999)/1000000 } else { 0 }
+        let count = sh.poll(wait, mut events)
+        let now = std.perf.now_ns()
+        let paused = s.game.phase == .Paused || s.game.panel != .None
+        let repaint = now >= deadline
+        for i in 0..count {
+            let ev = events[i]
+            let id = ""
+            if ev.kind == ui.engine.EV_QUIT { return 0 }
+            if ev.kind == ui.engine.EV_RESIZE {
+                if ev.a <= 0 || ev.b <= 0 { continue }
+                width = std.num.max(1, ev.a / 16)
+                height = std.num.max(1, ev.b / 16)
+                canvas.resize(width, height)
+                s.compose(canvas)
+                view.input_with(mut image, .Resize { width: width.to_f32(), height: height.to_f32() }, draw, on_resize)
+                repaint = true
+            } else if ev.kind == ui.engine.EV_BLUR {
+                id = "blur"
+            } else if ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE {
+                if ev.kind != ui.engine.EV_MOVE && (ev.mods & ui.engine.BUTTON_MASK) != 0 { continue }
+                let x = ev.a * canvas.w / (16*width) - canvas.margin
+                let y = ev.b * canvas.h / (16*height) - canvas.offset
+                let kind: client.Pointer = if ev.kind == ui.engine.EV_MOVE { .Move } else if ev.kind == ui.engine.EV_DOWN { .Down } else { .Up }
+                id = s.pointer(kind, x, y)
+                repaint = true
+            } else if ev.kind == ui.engine.EV_KEY || ev.kind == ui.engine.EV_TEXT {
+                if (ev.mods & ui.engine.MOD_REPEAT) != 0 { continue }
+                id = key(mut s, if ev.kind == ui.engine.EV_KEY { ev.a } else { ev.b }, (ev.mods & 2) != 0)
+                repaint = true
+            }
+            if !id.is_empty() {
+                handle(mut s, a, mut sh, id)
+                s.compose(canvas)
+                repaint = true
+            }
+        }
+        // Accumulate fractional 120 Hz ticks, with the browser's 100 ms cap.
+        if !paused { pending += std.num.min(now-last, 100000000) * 120 }
+        last = now
+        while pending >= 1000000000 {
+            s.tick(a)
+            pending -= 1000000000
+        }
+        pump(device, mut s.audio, a.data)
+        if s.dirty {
+            s.profile.save(path) catch { _ => std.sys.Stdio.eprintln("Could not save the score profile.") }
+            s.dirty = false
+        }
+        if !repaint { continue }
+        if now >= s.until { s.notice = "" }
+        s.compose(canvas)
+        canvas.paint(a, s)
+        image = sh.replace_image(image, canvas.pixels, canvas.w.to_u64(), canvas.h.to_u64())
+        if image.is_none() { return 3 }
+        view.invalidate()
+        let kind = view.step_with(image, mut sh, ui.OutlineText {}, draw)
+        if !(kind is ui.engine.FrameKind.Idle) {
+            let _ = sh.present(mut view, kind, false)
+        }
+        let idle = s.game.phase == .Paused || s.game.panel != .None
+        let done = s.game.phase == .Results && s.game.age > 150
+        let menu = s.game.phase == .Title || s.game.phase == .Ready
+        let frame_ns: u64 = if idle { 250000000 } else if done { 40000000 }
+            else if menu { 33333333 } else { 8333333 }
+        deadline = now + (if s.audio.enabled && !s.audio.silent() { 8000000 } else { frame_ns })
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost, Pcm } {
+        let args = std.os.args()
+        if args.len() > 0 && (args[0] == "--help" || args[0] == "-h") {
+            std.sys.Stdio.eprintln("Hemoglobird  •  Space, Up or click to flap. P pauses, M toggles sound, F11 toggles fullscreen, Ctrl+Q quits.")
+            return 0
+        }
+        let exe = std.sys.Fs.read_link("/proc/self/exe") ?? ""
+        let dir = std.path.parent(exe) ?? "."
+        if args.len() > 0 && args[0] == "--licenses" {
+            std.sys.Stdio.eprintln(std.sys.Fs.read_text("$dir/ASSET-LICENSE.txt") ?? "See ASSET-LICENSE.txt")
+            return 0
+        }
+        let .Some(a) = client.load_assets("$dir/game.pack") else {
+            std.sys.Stdio.eprintln("Missing or invalid game.pack beside the executable.")
+            return 1
+        }
+        let path = client.profile_path()
+        let p = client.decode_profile(std.sys.Fs.read_text(path) ?? "")
+        let s = client.session(std.perf.now_ns().to_u32(), p)
+        run(a, path, mut s)
+    }
+}

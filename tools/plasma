@@ -1,0 +1,66 @@
+#!/bin/bash
+# Compile the pinned Plasma host and the shared game in isolated 0.0.27 workspaces.
+set -euo pipefail
+source tools/android-env
+out="$PWD/build/plasma"
+src=$(tools/plasma-vendor)
+export BLOOD_APP="$PWD/plasma"
+work="$src/.build/android/project"
+layout="$src/.build/android/layout"
+"$src/standalone/prepare.sh" "$work"
+"$src/standalone/android/qr.sh" "$out"
+
+# Keep game sources identical across the regular and Plasma targets.
+game="$out/game"
+rm -rf "$game"
+mkdir -p "$game"/{client,mobile,android/bridge}
+cp *.blood "$game/"
+for dir in client mobile android/bridge; do cp "$dir/"*.blood "$game/$dir/"; done
+echo 'Workspace { members: [".", "client", "mobile", "android/bridge"], toolchain: "0.0.27" }' >"$game/workspace.blood"
+
+bridge="$src/standalone/android/bridge.c"
+cflags=(-I"$src/packages/blood-native/ios" -I"$src/standalone/layout" -O2 -fPIC -shared -Wl,--no-undefined)
+case "${1:-android}" in
+    android)
+        target=(--target android-arm64)
+        lib="$out/lib/arm64-v8a"
+        toolchains=("$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
+        compiler="${toolchains[0]}/clang"
+        cflags+=(--target=aarch64-linux-android28 -Wl,-z,max-page-size=16384)
+        ;;
+    host)
+        target=()
+        lib="$out/host"
+        compiler=clang
+        mkdir -p "$lib"
+        simde="${SIMDE_INCLUDE:-$base/simde/usr/include}"
+        if [[ ! -f "$simde/simde/arm/neon.h" ]]; then simde=/usr/include; fi
+        if [[ ! -f "$simde/simde/arm/neon.h" ]]; then
+            echo 'Host tests need libsimde-dev or SIMDE_INCLUDE pointing to the directory containing simde/' >&2
+            exit 1
+        fi
+        # Use the same layout rounding on x86 Linux through SIMDe's NEON aliases.
+        sed 's|<arm_neon.h>|<simde/arm/neon.h>|' "$bridge" > "$lib/bridge.c"
+        bridge="$lib/bridge.c"
+        cflags+=(-I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$simde" -DSIMDE_ENABLE_NATIVE_ALIASES '-Wl,-rpath,$ORIGIN')
+        (cd "$work" && blood check && blood lint src/main.blood && blood test src/main.blood)
+        (cd "$game" && blood check && blood lint && blood test)
+        ;;
+    *) exit 2 ;;
+esac
+mkdir -p "$lib"
+build_library() {
+    local workspace=$1 package=$2 output=$3
+    shift 3
+    (cd "$workspace" && blood build "$package" --release --emit cdylib "${target[@]}" "$@" -o "$lib/$output.so")
+}
+build_library "$layout" layout liblayout --rt-prefix bnl
+build_library "$work" bn_host libbloodapp
+build_library "$game" droid libhemoglobird --rt-prefix hgb
+"$compiler" "${cflags[@]}" "$bridge" "$src/standalone/layout/adapter.c" -L"$lib" -lbloodapp -llayout -lm -o "$lib/libbloodnative.so"
+
+rm -rf "$out/java"
+cp -R "$src/standalone/android/src" "$out/java"
+patch --batch --fuzz=0 -d "$out/java" -p1 < plasma/android/host.patch
+cp "$src/LICENSE" "$out/BLOOD-NATIVE-MIT.txt"
+cp "$src/standalone/android/ZXing-LICENSE.txt" "$out/"

@@ -1,0 +1,68 @@
+namespace app
+
+pub struct State {
+    loaded: bool = false
+    profile: str = ""
+}
+
+pub enum Msg {
+    Loaded(str)
+    Save(str)
+    Share(i32)
+    Ignore
+}
+
+@derive(std.Json)
+priv struct Profile { value: str }
+
+@derive(Copy, std.Json)
+priv struct Result { score: i32 }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Loaded(value) => {
+            s.profile = move value
+            s.loaded = true
+        }
+        .Save(value) => {
+            s.profile = value.clone()
+            cmds.save("profile", value)
+        }
+        .Share(score) => cmds.share("I scored $score in Hemoglobird! Can you beat it?")
+        .Ignore => {}
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let fill = native.Style { width: v.env.width, height: v.env.height, background: native.rgb(0x1b0b30) }
+    if !s.loaded {
+        v.col("loading", fill) { _ => }
+        v.load("profile") { move r => .Loaded(if r.ok { r.body.clone() } else { "" }) }
+        return
+    }
+    let props = std.json.encode(Profile { value: s.profile.clone() })
+    v.native("game", "Hemoglobird", props, fill) { v =>
+        v.on_event("onSave") { move e =>
+            let p = std.json.decode<Profile>(e.body) catch { std.json.Bad { .. } => return .Ignore }
+            .Save(move p.value)
+        }
+        v.on_event("onShare") { move e =>
+            let result = std.json.decode<Result>(e.body) catch { std.json.Bad { .. } => return .Ignore }
+            .Share(result.score)
+        }
+    }
+}
+
+test "Plasma waits for storage before mounting the game" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.has("loading") && !t.has("game")
+    t.reply("storage", 200, "v1 1 0 0 0 0 0 0 0")
+    assert t.has("game") && !t.has("loading")
+    assert t.prop("game", "value") == "v1 1 0 0 0 0 0 0 0"
+}
+
+test "first launch with no profile still mounts the game" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("storage", 404, "")
+    assert t.has("game")
+}

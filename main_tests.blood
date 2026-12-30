@@ -1,0 +1,155 @@
+namespace hemoglobird
+
+test "title and tutorial wait for separate taps" {
+    let g = Game {}
+    assert act(mut g, "play") == .Swoosh
+    for _ in 0..500 { let _ = step(mut g) }
+    assert g.phase == .Ready
+    assert g.travel == 0
+    assert act(mut g, "tap") == .Wing
+    assert g.phase == .Flight
+    assert g.velocity == IMPULSE
+    let start = g.y
+    for _ in 0..34 { let _ = step(mut g) }
+    assert start - g.y > 38.0 && start - g.y < 41.0
+    assert g.travel == 34
+    assert act(mut g, "tap") == .Wing
+    assert g.velocity == IMPULSE
+}
+
+test "pause freezes the flight and blur never resumes it" {
+    let g = Game { phase: .Flight }
+    for _ in 0..24 { let _ = step(mut g) }
+    let before = g.y
+    let speed = g.velocity
+    let _ = act(mut g, "blur")
+    let _ = act(mut g, "blur")
+    for _ in 0..400 { let _ = step(mut g) }
+    assert g.phase == .Paused
+    assert g.travel == 24 && g.y == before && g.velocity == speed
+    let _ = act(mut g, "pause")
+    let _ = step(mut g)
+    assert g.travel == 25 && g.y > before
+}
+
+test "round body misses corners and touches the lips" {
+    assert !touches_pipe(0, 39.0)
+    assert touches_pipe(0, -40.0)
+    assert touches_pipe(0, 40.0)
+    assert !touches_pipe(38, 42.0)
+    assert touches_pipe(38, 47.0)
+    assert !touches_pipe(40, 180.0)
+}
+
+test "score increments once at each center and never on a crash" {
+    let g = Game { phase: .Flight, travel: FIRST - 2 }
+    g.y = gap_center(g, 0).to_f64()
+    assert step(mut g) == .Silent
+    assert step(mut g) == .Point
+    assert step(mut g) == .Silent
+    assert g.score == 1
+    g.travel = FIRST + SPACING - 1
+    g.y = gap_center(g, 1).to_f64()
+    assert step(mut g) == .Point
+    assert g.score == 2
+    g.travel = FIRST + 2 * SPACING - 1
+    g.y = 64.0
+    assert step(mut g) == .Hit
+    assert g.phase == .Falling && g.score == 2
+    assert act(mut g, "tap") == .Silent
+    for _ in 0..10 { assert step(mut g) == .Silent }
+    assert step(mut g) == .Die
+    for _ in 0..170 { let _ = step(mut g) }
+    assert g.phase == .Results && g.y == FLOOR
+    assert act(mut g, "play") == .Swoosh
+    assert g.phase == .Ready && g.score == 0 && g.best == 2
+}
+
+test "ground impact only plays hit and locks out immediate restart" {
+    let g = Game { phase: .Flight, y: FLOOR }
+    assert step(mut g) == .Hit
+    for _ in 0..24 { assert step(mut g) == .Silent }
+    assert step(mut g) == .Swoosh
+    assert g.phase == .Results
+    assert act(mut g, "tap") == .Silent
+    assert g.phase == .Results
+}
+
+test "medal cutoffs and cap" {
+    for i in 0..4 {
+        let threshold = (i.to_i32() + 1) * 10
+        assert medal(threshold - 1) == i.to_i32()
+        assert medal(threshold) == i.to_i32() + 1
+    }
+    assert medal(100) == 4
+}
+
+test "seeded courses are stable, fit the pipes, and cover all palettes" {
+    let g = Game { seed: 123 }
+    let colors: i32 = 0
+    let skies: i32 = 0
+    for _ in 0..48 {
+        ready(mut g)
+        colors |= 1 << g.color
+        skies |= 1 << g.night
+        for n in 0..128 {
+            let center = gap_center(g, n.to_i32())
+            assert center >= 126 && center <= 274
+            assert gap_center(g, n.to_i32()) == center
+        }
+    }
+    assert colors == 7 && skies == 3
+}
+
+test "the jaws close behind the wing and the second heartbeat lands on contact" {
+    let g = Game { phase: .Flight, seed: 1, travel: FIRST + BITE_START - 2, score: 1 }
+    let center = gap_center(g, 0)
+    g.y = center.to_f64()
+    let scene = Scene {}
+    for offset in (BITE_START - 1)..(BITE_END + 2) {
+        let cue = step(mut g)
+        assert cue == (if offset == BITE_END { Sound.Bite } else { Sound.Silent })
+        compose(mut scene, g, 0, 0)
+        let seen = false
+        for cmd in scene.commands {
+            if cmd is .Pipe { x, top, bottom, red } {
+                if x == 74-offset {
+                    seen = true
+                    if offset < BITE_START {
+                        assert bottom-top == GAP && red == 0
+                    } else {
+                        assert x+26 < 74-17 && red == 2
+                        assert (top == bottom) == (offset >= BITE_END)
+                    }
+                } else {
+                    assert bottom-top == GAP && red == 0
+                }
+            }
+        }
+        assert seen && g.score == 1
+    }
+}
+
+test "landing becomes one wax seal and retry waits for the receipt" {
+    let scene = Scene {}
+    for score in [0i32, 10, 20, 30, 40] {
+        let g = Game { phase: .Results, y: FLOOR, score, age: 53 }
+        compose(mut scene, g, 0, 0)
+        let landed = false
+        for cmd in scene.commands {
+            if cmd is .Stamp { name, .. } && name == "puddle" { landed = true }
+            assert !(cmd is .Badge { .. })
+        }
+        assert landed && act(mut g, "tap") == .Silent
+        let _ = step(mut g)
+        compose(mut scene, g, 0, 0)
+        let seals: i32 = 0
+        for cmd in scene.commands {
+            if cmd is .Badge { kind, .. } {
+                assert kind == score/10
+                seals += 1
+            }
+        }
+        assert seals == 1
+    }
+}

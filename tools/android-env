@@ -1,0 +1,7 @@
+# Prefer a configured Android SDK. Fall back to the user-local installation.
+base="$HOME/.local/opt/hemoglobird-mobile"
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$base/sdk}}"
+export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/29.0.14206865}"
+if [ -z "${JAVA_HOME:-}" ] && [ -d "$base/jdk" ]; then export JAVA_HOME="$base/jdk"; fi
+if [ -n "${JAVA_HOME:-}" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
+export PATH="$ANDROID_HOME/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}:$ANDROID_HOME/platform-tools:$PATH"

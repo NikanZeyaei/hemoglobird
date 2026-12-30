@@ -1,0 +1,82 @@
+namespace droid
+
+// 64-bit JNI 1.6 array operations, following Blood's pkg/jni bindings.
+// Java owns each byte array. Only borrow it during the corresponding call.
+// Java_org_hemoglobird_game_Native_* are static native methods on the UI thread.
+priv extern service Arrays {
+    @indirect fn length(fp: u64, env: u64, array: u64) -> i32
+    @indirect fn read(fp: u64, env: u64, array: u64, offset: i32, size: i32, @ptr mut bytes: [u8])
+    @indirect fn write(fp: u64, env: u64, array: u64, offset: i32, size: i32, @ptr bytes: [u8])
+}
+
+priv fn slot(env: u64, index: u64) -> u64 needs { std.Unsafe } {
+    let table = std.ffi.Ptr.from_raw<u64>(env).read()
+    std.ffi.Ptr.from_raw<u64>(table).read_at(index)
+}
+
+priv fn read(env: u64, array: u64, limit: i32) -> Vec<u8> needs { std.Unsafe, Arrays } {
+    if array == 0 { return [] }
+    let n = Arrays.length(slot(env, 171), env, array)
+    if n <= 0 || n > limit { return [] }
+    let bytes = Vec.filled<u8>(n.to_u64(), 0)
+    Arrays.read(slot(env, 200), env, array, 0, n, mut bytes)
+    move bytes
+}
+
+priv fn write(env: u64, array: u64, bytes: [u8]) -> i32 needs { std.Unsafe, Arrays } {
+    if array == 0 || bytes.is_empty() { return 0 }
+    let n = Arrays.length(slot(env, 171), env, array)
+    if n < 0 || n.to_u64() < bytes.len() { return 0 }
+    Arrays.write(slot(env, 208), env, array, 0, bytes.len().to_i32(), bytes)
+    bytes.len().to_i32()
+}
+
+@export("Java_org_hemoglobird_game_Native_open")
+pub fn open(env: u64, _cls: u64, data: u64, profile: u64, seed: u32) -> u64 {
+    provide { std.Unsafe } {
+        provide { Arrays } {
+            let bytes = read(env, data, 16777216)
+            let saved = read(env, profile, 128)
+            mobile.open(move bytes, saved, seed)
+        }
+    }
+}
+
+@export("Java_org_hemoglobird_game_Native_resize")
+pub fn resize(_env: u64, _cls: u64, id: u64, w: i32, h: i32, top: i32, side: i32) -> i32 {
+    mobile.resize(id, w, h, top, side)
+}
+
+@export("Java_org_hemoglobird_game_Native_input")
+pub fn input(_env: u64, _cls: u64, id: u64, kind: i32, x: i32, y: i32) -> u32 {
+    mobile.input(id, kind, x, y)
+}
+
+@export("Java_org_hemoglobird_game_Native_score")
+pub fn score(_env: u64, _cls: u64, id: u64) -> i32 { mobile.score(id) }
+
+@export("Java_org_hemoglobird_game_Native_profile")
+pub fn profile(env: u64, _cls: u64, id: u64, dest: u64) -> i32 {
+    let bytes = std.bytes.of_str(mobile.profile(id))
+    provide { std.Unsafe } {
+        provide { Arrays } { write(env, dest, bytes) }
+    }
+}
+
+@export("Java_org_hemoglobird_game_Native_frame")
+pub fn frame(env: u64, _cls: u64, id: u64, time: u64, dest: u64) -> u32 {
+    let .Some(v) = std.hot.try_box_take<mobile.Screen>(id) else { return 0 }
+    let bits = v.frame(time)
+    if (bits & mobile.IMAGE) != 0 {
+        provide { std.Unsafe } {
+            provide { Arrays } {
+                if write(env, dest, v.pixels()) == 0 { bits = 0 }
+            }
+        }
+    }
+    let _ = std.hot.try_box_put(id, move v)
+    bits
+}
+
+@export("Java_org_hemoglobird_game_Native_close")
+pub fn close(_env: u64, _cls: u64, id: u64) { mobile.close(id) }

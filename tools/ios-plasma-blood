@@ -1,0 +1,31 @@
+#!/bin/sh
+# Xcode invokes this phase before compiling Swift. Linux runs it in the host tests.
+set -eu
+cd "$SRCROOT/.."
+export PATH="$HOME/.blood/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! command -v blood >/dev/null; then
+    echo "error: Install Blood 0.0.27 from https://blood-lang.org/" >&2
+    exit 1
+fi
+out="$DERIVED_FILE_DIR"
+mkdir -p "$out"
+case "$PLATFORM_NAME" in
+    iphoneos) set -- --target ios-arm64; triple=arm64-apple-ios17.4 ;;
+    iphonesimulator) set -- --target ios-sim-arm64; triple=arm64-apple-ios17.4-simulator ;;
+    linux) set -- ;;
+    *) echo "error: Unsupported platform $PLATFORM_NAME" >&2; exit 1 ;;
+esac
+if [ "$PLATFORM_NAME" = linux ]; then
+    clang -O2 -c ios/adapter.c -o "$out/adapter.o"
+else
+    xcrun --sdk "$PLATFORM_NAME" clang -target "$triple" -isysroot "$SDKROOT" \
+        -O2 -c ios/adapter.c -o "$out/adapter.o"
+fi
+# All three libraries contain a Blood runtime. Only Plasma owns the default names.
+blood build layout "$@" --release --emit staticlib --rt-prefix bnl -o "$out/liblayout.a"
+blood build bn_host "$@" --release --emit staticlib -o "$out/libbloodapp.a"
+blood build apple "$@" --release --emit staticlib --rt-prefix hgb \
+    --emit-header "$out/Hemoglobird.h" -o "$out/libHemoglobird.a"
+resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+mkdir -p "$resources"
+cp build/mobile/game.pack build/mobile/audio/*.wav build/mobile/*.txt "$resources/"

@@ -1,0 +1,37 @@
+namespace apple
+
+@export("hgb_open")
+pub fn open(pack: [u8], profile: [u8], seed: u32) -> u64 {
+    let bytes: Vec<u8> = []
+    bytes.push_bytes(pack)
+    mobile.open(move bytes, profile, seed)
+}
+
+@export("hgb_resize")
+pub fn resize(id: u64, w: i32, h: i32, top: i32, side: i32) -> i32 {
+    mobile.resize(id, w, h, top, side)
+}
+
+@export("hgb_input")
+pub fn input(id: u64, kind: i32, x: i32, y: i32) -> u32 { mobile.input(id, kind, x, y) }
+
+@export("hgb_score")
+pub fn score(id: u64) -> i32 { mobile.score(id) }
+
+@export("hgb_profile")
+pub fn profile(id: u64, mut out: [u8]) -> u64 {
+    let bytes = std.bytes.of_str(mobile.profile(id))
+    std.slice.copy_bytes(mut out, bytes)
+}
+
+@export("hgb_frame")
+pub fn frame(id: u64, time: u64, mut out: [u8]) -> u32 {
+    let .Some(v) = std.hot.try_box_take<mobile.Screen>(id) else { return 0 }
+    let bits = v.frame(time)
+    if (bits & mobile.IMAGE) != 0 { let _ = std.slice.copy_bytes(mut out, v.pixels()) }
+    let _ = std.hot.try_box_put(id, move v)
+    bits
+}
+
+@export("hgb_close")
+pub fn close(id: u64) { mobile.close(id) }
