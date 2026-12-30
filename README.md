@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://nikanzeyaei.github.io/hemoglobird/"><strong>Play in your browser</strong></a> ·
   <a href="#play-locally">Play locally</a> ·
   <a href="docs/media/ten-points.mp4">Replay with sound</a> ·
   <a href="docs/BUILDING.md">Build and test</a> ·

@@ -50,6 +50,8 @@ Open [localhost:3000](http://localhost:3000/). The Make target binds to all inte
 
 Open `dist/Hemoglobird.html` directly for offline play. For static hosting, publish the entire [web directory](../web/), including the [asset credits](../web/ASSET-LICENSE.txt). The game needs no backend. Scores, sound preferences and the private star rating stay in the browser for that origin. **Share** uses the share sheet or copies the score.
 
+Pushes to `main` that change `web/` publish the committed files to [GitHub Pages](https://nikanzeyaei.github.io/hemoglobird/) through [the Pages workflow](../.github/workflows/pages.yml), so run `make build` and commit `web/game.wasm` after editing Blood.
+
 ### Browser tests
 
 With the server running, use Chrome and Playwright Core to [exercise desktop and touch controls](../tests/browser.cjs). Replace the executable path below with your Chrome path.
