@@ -47,13 +47,19 @@ with ZipFile(stage / "app.apk", "a") as apk:
         apk.write(lib, "lib/arm64-v8a/" + lib.name)
 PY
 zipalign -P 16 -f 4 "$stage/app.apk" "$stage/aligned.apk"
-# This local key is only for installing test builds. Never package the private key.
-key="${XDG_DATA_HOME:-$HOME/.local/share}/hemoglobird/android-debug.p12"
-if [[ ! -f "$key" ]]; then
-    ( umask 077; mkdir -p "$(dirname "$key")"
-      keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -alias androiddebugkey \
-        -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US' )
+# Releases pass their own key. The local debug key is only for installing test builds.
+# Never package either private key.
+if [[ -n ${ANDROID_KEYSTORE:-} ]]; then
+    signer=(--ks "$ANDROID_KEYSTORE" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias hemoglobird)
+else
+    key="${XDG_DATA_HOME:-$HOME/.local/share}/hemoglobird/android-debug.p12"
+    if [[ ! -f "$key" ]]; then
+        ( umask 077; mkdir -p "$(dirname "$key")"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US' )
+    fi
+    signer=(--ks "$key" --ks-pass pass:android --ks-key-alias androiddebugkey)
 fi
-apksigner sign --ks "$key" --ks-pass pass:android --ks-key-alias androiddebugkey --out "$apk" "$stage/aligned.apk"
+apksigner sign "${signer[@]}" --out "$apk" "$stage/aligned.apk"
 apksigner verify --verbose "$apk"
 zipalign -c -P 16 4 "$apk"

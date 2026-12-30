@@ -1,6 +1,7 @@
 namespace desktop.native
 
 // ALSA is only the output device. Blood schedules, mixes and limits the effects.
+// On Windows, winmm.c provides these same calls over waveOut.
 priv extern service Pcm {
     fn open(mut device: u64, @ptr name: [u8], stream: i32, mode: i32) -> i32 = "snd_pcm_open"
     fn configure(device: u64, format: i32, access: i32, channels: u32, rate: u32, resample: i32, latency_us: u32) -> i32 = "snd_pcm_set_params"

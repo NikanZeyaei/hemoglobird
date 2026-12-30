@@ -1,1 +1,1 @@
-Workspace { members: [".", "client", "linux/native", "mobile", "android/bridge", "ios/bridge"] }
+Workspace { members: [".", "client", "desktop", "mobile", "android/bridge", "ios/bridge"] }

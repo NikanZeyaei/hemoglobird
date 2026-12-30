@@ -1,5 +1,6 @@
 Package {
     name: "desktop.native"
+    version: "0.1.0"
     entry: "desktop.native.main"
     deps: [
         Dep { name: "client" },
@@ -9,5 +10,7 @@ Package {
     ffi: Ffi {
         symbols: ["snd_pcm_*"]
         linux: Link { libs: ["asound"] }
+        windows: Link { c_sources: ["winmm.c"], libs: ["winmm"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] }
     }
+    windows: Windows { icon: "icon.ico", product: "Hemoglobird", description: "Hemoglobird", copyright: "Copyright (c) 2026 Nikan Zeyaei" }
 }

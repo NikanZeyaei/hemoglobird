@@ -16,7 +16,8 @@ The scene starts at 288 × 512 pixels and extends the scenery for wider and tall
 | Target | Follow the frame |
 | --- | --- |
 | Browser | [Blood drawing callbacks](../canvas.blood) → [Wasm imports](../tools/canvas.imports) → [Canvas and audio](../web/game.js) |
-| Linux | [Blood pixel renderer](../client/graphics.blood) → [Blood UI window](../linux/native/main.blood) and [audio mixer](../client/audio.blood) |
+| Linux | [Blood pixel renderer](../client/graphics.blood) → [Blood UI window](../desktop/main.blood) and [audio mixer](../client/audio.blood) |
+| Windows | The Linux host and renderer, with [waveOut output](../desktop/winmm.c) |
 | Android | [Mobile session](../mobile/) → [JNI bridge](../android/bridge/) → [GameWindow](../android/src/org/hemoglobird/game/GameWindow.java) |
 | iOS | [Mobile session](../mobile/) → [Apple bridge](../ios/bridge/) → [Swift adapter](../ios/BloodGame.swift) |
 

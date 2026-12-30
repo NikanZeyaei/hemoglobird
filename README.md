@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>One tap to flap. Forty bites to Type AB.</strong><br>
-  A one-tap arcade game written in <a href="https://blood-lang.org/">Blood</a> for the web, Linux, Android and iOS.
+  A one-tap arcade game written in <a href="https://blood-lang.org/">Blood</a> for the web, Linux, Windows, Android and iOS.
 </p>
 
 <p align="center">
@@ -47,12 +47,13 @@ The [build guide](docs/BUILDING.md) lists prerequisites, signing steps and tests
 | --- | --- | --- |
 | [Web](docs/BUILDING.md#web) | `make standalone` | One offline HTML file |
 | [Linux](docs/BUILDING.md#linux) | `make linux-package` | x86-64 desktop archive |
+| [Windows](docs/BUILDING.md#windows) | `blood build desktop.native.main --release` | x86-64 desktop program |
 | [Android](docs/BUILDING.md#android) | `make android-plasma` | Locally signed ARM64 APK for Android 9+ |
 | [iPhone and iPad](docs/BUILDING.md#ios) | `make ios-plasma-source` | Xcode project for iOS 17.4+ |
 
 ## Why Blood?
 
-One [simulation](main.blood) runs at 120 ticks per second across all four platforms. The [scene](scene.blood) decides where every fang, wing and droplet goes. The web build sends those drawing commands to Canvas through WebAssembly. Linux and both mobile ports use the same [pixel renderer written in Blood](client/graphics.blood).
+One [simulation](main.blood) runs at 120 ticks per second across all five platforms. The [scene](scene.blood) decides where every fang, wing and droplet goes. The web build sends those drawing commands to Canvas through WebAssembly. Linux, Windows and both mobile ports use the same [pixel renderer written in Blood](client/graphics.blood).
 
 [Follow a flap through the source](docs/INSIDE.md) or [see the original concept boards](design/README.md).
 

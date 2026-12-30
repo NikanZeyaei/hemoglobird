@@ -9,6 +9,10 @@ pub struct Profile {
 }
 
 pub fn profile_path() -> str needs { std.sys.Env } {
+    if std.os.target() is .Windows {
+        let data = std.os.env("LOCALAPPDATA") ?? ""
+        return if data.is_empty() { "" } else { "$data/hemoglobird/profile" }
+    }
     let dir = std.os.env("XDG_DATA_HOME") ?? ""
     if dir.is_empty() {
         let home = std.os.env("HOME") ?? ""

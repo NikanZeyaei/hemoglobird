@@ -22,7 +22,7 @@ standalone: build
 
 # The native host and the web build share the Blood simulation and scene.
 LINUX_BIN := dist/hemoglobird
-LINUX_SOURCES := $(wildcard *.blood client/*.blood linux/native/*.blood) package.lock
+LINUX_SOURCES := $(wildcard *.blood client/*.blood desktop/*.blood) package.lock
 LINUX_ASSETS := $(wildcard web/sprites/*.png web/audio/*.wav) web/pixels.js
 LINUX_PACKAGE := hemoglobird-linux-x86_64
 GPU := build/wgpu

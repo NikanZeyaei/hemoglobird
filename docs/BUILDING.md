@@ -2,7 +2,7 @@
 
 # Build and test
 
-[Web](#web) · [Linux](#linux) · [Android](#android) · [iOS](#ios) · [Mobile tests](#mobile-tests)
+[Web](#web) · [Linux](#linux) · [Windows](#windows) · [Android](#android) · [iOS](#ios) · [Releases](#releases) · [Mobile tests](#mobile-tests)
 
 Run commands from the repository root. Build outputs go to `dist/` and intermediate files go to `build/`. Git ignores both directories. For a quick game, [serve the included web build](../README.md#play-locally) with Python 3.
 
@@ -81,6 +81,18 @@ The first build fetches the locked Blood packages and verifies [wgpu-native 29.0
 
 Extract the archive and run `./hemoglobird` with `lib/` and `game.pack` beside it. You need glibc 2.38+, X11 or Wayland and Vulkan. See the [Linux guide](../linux/README.md) for runtime libraries, keyboard controls and the save location. Tests can run without a graphical session or sound card.
 
+## Windows
+
+The x86-64 build uses Blood 0.0.26, Clang 16+ with `lld-link`, the Visual Studio C++ build tools with a Windows SDK, and the [native packing tools](#toolchains). There is no Make target. In Git Bash:
+
+```sh
+mkdir -p dist
+python tools/pack.py dist/game.pack
+blood build desktop.native.main --release -o dist/hemoglobird.exe
+```
+
+Run `dist/hemoglobird.exe` with `game.pack` beside it. The window uses Blood UI's Direct3D 12 backend and [sound goes through waveOut](../desktop/winmm.c). Set `BLOOD_CPU=x86-64` to support processors without AVX2. See the [Windows guide](../windows/README.md) for controls and the save location.
+
 ## Android
 
 Target devices run Android 9 or newer on ARM64. In addition to the [Plasma setup](#plasma-for-mobile), install a JDK (tested with 21), Android SDK platform 36, build tools 35.0.0, platform tools and an NDK (tested with r29).
@@ -104,6 +116,12 @@ Run `make ios-plasma-source` with the [native packing tools](#toolchains) and [P
 On an Apple silicon Mac with Xcode and Blood 0.0.27, extract the archive and open `HemoglobirdPlasma/ios/Hemoglobird.xcodeproj`. Choose the **Hemoglobird** scheme and an iPhone or iPad simulator running iOS 17.4 or newer, then press **Run**. The [Plasma iOS guide](../plasma/ios/README.md) covers device signing and checks.
 
 From the full repository on a Mac, `make ios-plasma` builds for the ARM64 simulator. For the direct UIKit variant use `make ios-source` to produce `dist/hemoglobird-ios-source.zip` or `make ios` to compile the simulator app. See the [UIKit guide](../ios/README.md) for the direct build.
+
+## Releases
+
+Publishing a GitHub release runs [the release workflow](../.github/workflows/release.yml). It builds the Windows zip, Linux archive and Android APK, attaches them with `SHA256SUMS.txt` and appends a download table to the release notes. Run the workflow by hand to build the same files without a release.
+
+The APK is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets (PKCS12, alias `hemoglobird`). Android only upgrades an app signed by the same key, so keep a backup. Bump `android:versionCode` and `versionName` in [the manifest](../plasma/android/AndroidManifest.xml) for each release.
 
 ## Mobile tests
 
