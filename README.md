@@ -21,7 +21,7 @@
 
 ## Play locally
 
-With Blood 0.0.26, Clang, `wasm-ld`, Make and Python 3, run this from the repository root and open [127.0.0.1:3000](http://127.0.0.1:3000/).
+With Blood 0.0.26, Clang, `wasm-ld` 22+, Make and Python 3, run this from the repository root and open [127.0.0.1:3000](http://127.0.0.1:3000/).
 
 ```sh
 make build

@@ -37,7 +37,7 @@ The first Plasma build needs network access, Bash, curl, tar, patch and either `
 
 ## Web
 
-Install Blood 0.0.26, Clang 16+ with the Wasm target, LLD with `wasm-ld` on your path, Make and Python 3. Building the web game requires no npm packages.
+Install Blood 0.0.26, Clang 16+ with the Wasm target, LLD 22+ with `wasm-ld` on your path, Make and Python 3. Building the web game requires no npm packages.
 
 ```sh
 make build        # compile web/game.wasm
