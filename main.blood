@@ -47,22 +47,6 @@ pub struct Game {
 
 pub fn new_game(seed: u32, best: i32) -> Game { Game { seed, best } }
 
-@export("game_size")
-pub fn game_size() -> u32 {
-    std.mem.size_of<Game>().to_u32()
-}
-
-@export("game_init")
-pub fn game_init(mut g: Game, seed: u32, best: i32) {
-    g = new_game(seed, best)
-}
-
-@export("game_score")
-pub fn game_score(g: Game) -> i32 { g.score }
-
-@export("game_phase")
-pub fn game_phase(g: Game) -> Phase { g.phase }
-
 priv fn change(mut g: Game, phase: Phase) {
     g.phase = phase
     g.age = 0
@@ -159,12 +143,6 @@ pub fn act(mut g: Game, key: str) -> Sound {
     }
 }
 
-@export("game_action")
-pub fn game_action(mut g: Game, key: [u8]) -> Sound {
-    let name = std.text.from_utf8_slice(key) ?? ""
-    act(mut g, name)
-}
-
 // Test the rounded body against the closest point on either pipe lip.
 // The transparent corners of the sprite don't count as contact.
 priv fn touches_pipe(dx: i32, dy: f64) -> bool {
@@ -230,6 +208,3 @@ pub fn step(mut g: Game) -> Sound {
     }
     .Silent
 }
-
-@export("game_tick")
-pub fn game_tick(mut g: Game) -> Sound { step(mut g) }

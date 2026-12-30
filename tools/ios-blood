@@ -15,7 +15,7 @@ fi
 # The standalone iOS source archive already contains the packed resources.
 if [ -f tools/mobile-assets.py ]; then make mobile-assets; fi
 mkdir -p "$DERIVED_FILE_DIR"
-blood build apple --target "$target" --release --emit staticlib \
+blood build bridge --target "$target" --release --emit staticlib \
     --emit-header "$DERIVED_FILE_DIR/Hemoglobird.h" -o "$DERIVED_FILE_DIR/libHemoglobird.a"
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 mkdir -p "$resources"

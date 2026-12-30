@@ -4,8 +4,8 @@ PORT ?= 3000
 build: web/game.wasm
 
 # Blood can reuse a cached artifact without updating its modification time.
-web/game.wasm: $(wildcard *.blood) tools/wasm-link tools/canvas.imports
-	BLOOD_WASM_LD="$(CURDIR)/tools/wasm-link" blood build hemoglobird --target wasm32-unknown-unknown --emit cdylib --release -o $@
+web/game.wasm: $(wildcard *.blood browser/*.blood) tools/wasm-link tools/canvas.imports
+	BLOOD_WASM_LD="$(CURDIR)/tools/wasm-link" blood build browser --target wasm32-unknown-unknown --emit cdylib --release -o $@
 	touch -c $@
 
 check:
@@ -70,10 +70,10 @@ linux-package: linux
 	tar -czf dist/$(LINUX_PACKAGE).tar.gz -C build $(LINUX_PACKAGE)
 
 # Mobile hosts share the renderer, fixed-step clock and touch logic in Blood.
-MOBILE_SOURCES := $(wildcard *.blood client/*.blood mobile/*.blood) package.lock
+MOBILE_SOURCES := $(wildcard *.blood client/*.blood mobile/*.blood bridge/*.blood) package.lock
 ANDROID_LIB := build/android/lib/arm64-v8a/libhemoglobird.so
 ANDROID_APK := dist/hemoglobird-android-arm64.apk
-ANDROID_SOURCES := $(wildcard android/bridge/*.blood android/src/org/hemoglobird/game/*.java android/res/values/*.xml)
+ANDROID_SOURCES := $(wildcard android/src/org/hemoglobird/game/*.java android/res/values/*.xml)
 MOBILE_ART := tools/mobile-assets.py tools/pack.py tools/native-assets.mjs $(LINUX_ASSETS) web/icon.png web/ASSET-LICENSE.txt linux/licenses/BLOOD-MIT.txt
 
 .PHONY: android mobile-assets
@@ -83,9 +83,8 @@ build/mobile/.assets: $(MOBILE_ART)
 	python3 tools/mobile-assets.py
 	touch $@
 
-$(ANDROID_LIB): $(MOBILE_SOURCES) $(wildcard android/bridge/*.blood) tools/android-env
-	mkdir -p $(@D)
-	. tools/android-env && blood build droid --target android-arm64 --emit cdylib --release -o $@
+$(ANDROID_LIB): $(MOBILE_SOURCES) android/jni.c tools/android-env tools/android-jni
+	tools/android-jni android $(@D)
 	touch -c $@
 
 android: $(ANDROID_APK)
@@ -95,8 +94,7 @@ $(ANDROID_APK): $(ANDROID_LIB) build/mobile/.assets $(ANDROID_SOURCES) android/A
 
 .PHONY: test-mobile ios ios-source
 test-mobile: mobile-assets
-	blood build droid --emit cdylib --release -o build/mobile/libhemoglobird.so
-	blood build apple --emit cdylib --release --emit-header build/mobile/Hemoglobird.h -o build/mobile/libapple.so
+	tools/android-jni host build/mobile
 	. tools/android-env && javac -d build/mobile/classes android/src/org/hemoglobird/game/Native.java tests/mobile/MobileSmoke.java
 	. tools/android-env && java -ea -Xcheck:jni -Djava.library.path=build/mobile -cp build/mobile/classes \
 		org.hemoglobird.game.MobileSmoke build/mobile/game.pack build/mobile/android.rgba build/mobile/android-results.rgba
@@ -113,7 +111,7 @@ ios-source: mobile-assets | dist
 .PHONY: test-swift
 test-swift: export PATH := $(PATH):$(HOME)/.local/opt/hemoglobird-mobile/swift/usr/bin
 test-swift: mobile-assets
-	blood build apple --emit staticlib --release --emit-header build/mobile/Hemoglobird.h -o build/mobile/libHemoglobird.a
+	blood build bridge --emit staticlib --release --emit-header build/mobile/Hemoglobird.h -o build/mobile/libHemoglobird.a
 	swiftc -frontend -parse ios/*.swift
 	swiftc -swift-version 5 -import-objc-header build/mobile/Hemoglobird.h ios/BloodGame.swift \
 		tests/mobile/SwiftSmoke.swift build/mobile/libHemoglobird.a -o build/mobile/SwiftSmoke

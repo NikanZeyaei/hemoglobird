@@ -21,13 +21,14 @@
 
 ## Play locally
 
-With Python 3, run this from the repository root and open [127.0.0.1:3000](http://127.0.0.1:3000/).
+With Blood 0.0.26, Clang, `wasm-ld`, Make and Python 3, run this from the repository root and open [127.0.0.1:3000](http://127.0.0.1:3000/).
 
 ```sh
+make build
 python3 -m http.server 3000 --bind 127.0.0.1 --directory web
 ```
 
-The [web folder](web/) includes the compiled WebAssembly module, sprites and sounds. To rebuild after editing Blood, use [the web build guide](docs/BUILDING.md#web).
+`make build` compiles the game into the [web folder](web/), beside its sprites and sounds. See [the web build guide](docs/BUILDING.md#web), or [play the hosted build](https://nikanzeyaei.github.io/hemoglobird/) without installing anything.
 
 Choose **Play**, then tap, click or press **Space** or **↑** to flap. Each pair of jaws earns one point. Turn the sound up a little. The point and the bite behind you are the two beats of a heartbeat.
 

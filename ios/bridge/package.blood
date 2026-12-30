@@ -1,5 +1,0 @@
-Package {
-    name: "apple"
-    deps: [Dep { name: "mobile" }]
-    ffi: Ffi { symbols: ["hgb_*"] }
-}

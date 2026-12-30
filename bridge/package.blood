@@ -1,0 +1,7 @@
+/// The C ABI of the mobile session: Swift calls it directly and Android through `android/jni.c`.
+Package {
+    name: "bridge"
+    caps: [.Env, .Fs]
+    deps: [Dep { name: "mobile", caps: [.Env, .Fs] }]
+    ffi: Ffi { symbols: ["hgb_*"] }
+}

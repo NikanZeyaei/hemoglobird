@@ -9,7 +9,7 @@ This source bundle contains the Blood game and renderer, a UIKit host, the Xcode
 3. Select the Hemoglobird scheme, choose an iPhone or iPad simulator running iOS 17.4 or newer, and press **Run**.
 4. For a physical device, choose your team in **Signing & Capabilities** and change the bundle identifier to one registered for that team. Choose the connected device and press **Run**.
 
-The build phase invokes `tools/ios-blood`. It builds `apple` as a static library using `ios-sim-arm64` for the simulator or `ios-arm64` for a device, generates the Swift bridging header, and copies the resources. The standalone source archive includes prepacked assets. When building from the full repository, also install Node.js 22.7+, Python 3 and Pillow for asset packing.
+The build phase invokes `tools/ios-blood`. It builds [`bridge`](../bridge/) as a static library using `ios-sim-arm64` for the simulator or `ios-arm64` for a device, generates the Swift bridging header, and copies the resources. The standalone source archive includes prepacked assets. When building from the full repository, also install Node.js 22.7+, Python 3 and Pillow for asset packing.
 
 ## Play
 

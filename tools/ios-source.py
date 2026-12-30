@@ -6,12 +6,12 @@ dest = Path("dist/hemoglobird-ios-source.zip")
 root = Path("Hemoglobird")
 with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
     archive.writestr(str(root / "workspace.blood"),
-                     'Workspace { members: [".", "client", "mobile", "ios/bridge"] }\n')
+                     'Workspace { members: [".", "client", "mobile", "bridge"], toolchain: "0.0.26" }\n')
     archive.writestr(str(root / "package.lock"), 'Lock { deps: [] }\n')
     archive.write("ios/README.md", root / "README.md")
     for pattern in (
-        "package.blood", "main*.blood", "scene.blood", "canvas.blood",
-        "client/*.blood", "mobile/*.blood", "ios/bridge/*.blood",
+        "package.blood", "main*.blood", "scene.blood",
+        "client/*.blood", "mobile/*.blood", "bridge/*.blood",
         "ios/*.swift", "ios/Info.plist", "ios/*.xcconfig", "ios/Assets.xcassets/**/*.json",
         "ios/Assets.xcassets/**/*.png", "ios/*.xcodeproj/project.pbxproj",
         "ios/*.xcodeproj/xcshareddata/xcschemes/*.xcscheme", "tools/ios-blood",

@@ -4,15 +4,14 @@
 
 [Web](#web) · [Linux](#linux) · [Windows](#windows) · [Android](#android) · [iOS](#ios) · [Releases](#releases) · [Mobile tests](#mobile-tests)
 
-Run commands from the repository root. Build outputs go to `dist/` and intermediate files go to `build/`. Git ignores both directories. For a quick game, [serve the included web build](../README.md#play-locally) with Python 3.
+Run commands from the repository root. Build outputs go to `dist/` and intermediate files go to `build/`. Git ignores both directories. For a quick game, [build and serve the web version](../README.md#play-locally).
 
 ## Toolchains
 
-The main workspace uses [Blood](https://blood-lang.org/) **0.0.26**. Check `blood --version` and `blood toolchain list`. If needed, install that version and select it as your default. Changing the default affects other unpinned Blood workspaces too.
+The main workspace pins [Blood](https://blood-lang.org/) **0.0.26** in [workspace.blood](../workspace.blood). Check `blood toolchain list` and install that version if it is missing.
 
 ```sh
 blood toolchain install 0.0.26
-blood toolchain default 0.0.26
 make check
 ```
 
@@ -50,7 +49,7 @@ Open [localhost:3000](http://localhost:3000/). The Make target binds to all inte
 
 Open `dist/Hemoglobird.html` directly for offline play. For static hosting, publish the entire [web directory](../web/), including the [asset credits](../web/ASSET-LICENSE.txt). The game needs no backend. Scores, sound preferences and the private star rating stay in the browser for that origin. **Share** uses the share sheet or copies the score.
 
-Pushes to `main` that change `web/` and published releases deploy the committed files to [GitHub Pages](https://nikanzeyaei.github.io/hemoglobird/) through [the Pages workflow](../.github/workflows/pages.yml), so run `make build` and commit `web/game.wasm` after editing Blood.
+Pushes to `main` that change the game and published releases build `web/game.wasm` and deploy `web/` to [GitHub Pages](https://nikanzeyaei.github.io/hemoglobird/) through [the Pages workflow](../.github/workflows/pages.yml). The module is not committed.
 
 ### Browser tests
 

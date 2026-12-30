@@ -3,7 +3,7 @@ from ctypes import CDLL, c_int32, c_size_t, c_uint32, c_uint64, c_void_p, create
 from pathlib import Path
 
 root = Path("build/mobile")
-library = CDLL(str(root / "libapple.so"))
+library = CDLL(str(root / "libhgbcore.so"))
 id_t, timestamp, i, u, ptr, length = c_uint64, c_uint64, c_int32, c_uint32, c_void_p, c_size_t
 
 

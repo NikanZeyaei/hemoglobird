@@ -3,7 +3,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [web/**, .github/workflows/pages.yml]
+    paths: [web/**, browser/**, "*.blood", tools/canvas.imports, tools/wasm-link, .github/workflows/pages.yml]
   release:
     types: [published]
   workflow_dispatch:
@@ -12,6 +12,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+
+env:
+  BLOOD_VERSION: 0.0.26
+  BLOOD_INSTALL: https://raw.githubusercontent.com/anomalyco/blood/5e39bf1df33b6f948a10ad29dc8060682bf0233d/tools/install # v0.0.26
 
 concurrency:
   group: pages
@@ -25,6 +29,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Blood and the Wasm linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lld
+          curl -fsSL "$BLOOD_INSTALL/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: make build
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

@@ -1,4 +1,5 @@
 Package {
     name: "client"
-    deps: [Dep { name: "hemoglobird", allow_ffi: true }]
+    caps: [.Env, .Fs]
+    deps: [Dep { name: "hemoglobird", caps: [] }]
 }

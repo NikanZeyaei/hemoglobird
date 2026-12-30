@@ -1,8 +1,5 @@
-namespace hemoglobird
+namespace browser
 
-// The browser is the only host that draws through these imports. Native linkers would
-// otherwise demand them: lld-link keeps every export.
-@target(os: "wasm")
 priv extern service Canvas {
     fn stamp(name: [u8], x: i32, y: i32) = "paint_stamp"
     fn sky(night: i32) = "paint_sky"
@@ -17,11 +14,10 @@ priv extern service Canvas {
     fn scores() = "paint_scores"
 }
 
-@target(os: "wasm")
 @export("game_draw")
-pub fn game_draw(g: Game, margin: i32, top_edge: i32) needs { Canvas } {
-    let scene = Scene {}
-    compose(mut scene, g, margin, top_edge)
+pub fn game_draw(g: hemoglobird.Game, margin: i32, top_edge: i32) needs { Canvas } {
+    let scene = hemoglobird.Scene {}
+    hemoglobird.compose(mut scene, g, margin, top_edge)
     for cmd in scene.commands {
         match cmd {
             .Stamp { name, x, y } => Canvas.stamp(name, x, y)

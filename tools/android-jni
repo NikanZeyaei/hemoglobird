@@ -1,0 +1,27 @@
+#!/bin/bash
+# The Java host's two libraries: the shared Blood C ABI and the JNI shim over it.
+# Usage: tools/android-jni android|host OUTPUT_DIR [BLOOD_WORKSPACE]
+set -euo pipefail
+root=$PWD
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+workspace=${3:-$root}
+case $1 in
+    android)
+        source tools/android-env
+        build=(--target android-arm64)
+        toolchains=("$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
+        compile=("${toolchains[0]}/clang" --target=aarch64-linux-android28 -Wl,-z,max-page-size=16384)
+        ;;
+    host)
+        build=()
+        java=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
+        compile=(clang -I"$java/include" -I"$java/include/linux")
+        ;;
+    *) echo 'Usage: tools/android-jni android|host OUTPUT_DIR [BLOOD_WORKSPACE]' >&2; exit 2 ;;
+esac
+# A private runtime prefix lets Plasma load its own Blood runtime beside this one.
+(cd "$workspace" && blood build bridge --emit cdylib --release --rt-prefix hgb "${build[@]}" \
+    --emit-header "$out/Hemoglobird.h" -o "$out/libhgbcore.so")
+"${compile[@]}" -O2 -fPIC -shared -Wall -Wextra -Werror -I"$out" "$root/android/jni.c" \
+    -L"$out" -lhgbcore -Wl,--no-undefined '-Wl,-rpath,$ORIGIN' -o "$out/libhemoglobird.so"

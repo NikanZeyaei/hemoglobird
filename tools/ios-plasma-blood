@@ -24,7 +24,7 @@ fi
 # All three libraries contain a Blood runtime. Only Plasma owns the default names.
 blood build layout "$@" --release --emit staticlib --rt-prefix bnl -o "$out/liblayout.a"
 blood build bn_host "$@" --release --emit staticlib -o "$out/libbloodapp.a"
-blood build apple "$@" --release --emit staticlib --rt-prefix hgb \
+blood build bridge "$@" --release --emit staticlib --rt-prefix hgb \
     --emit-header "$out/Hemoglobird.h" -o "$out/libHemoglobird.a"
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 mkdir -p "$resources"

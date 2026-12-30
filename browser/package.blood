@@ -1,0 +1,10 @@
+/// The WebAssembly surface of the game: what `web/game.js` calls and the canvas calls it serves.
+/// The simulation and scene it wraps have no native access.
+Package {
+    name: "browser"
+    caps: []
+    deps: [Dep { name: "hemoglobird", caps: [] }]
+    ffi: Ffi {
+        symbols: ["game_*", "paint_*"]
+    }
+}

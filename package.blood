@@ -1,7 +1,5 @@
 Package {
     name: "hemoglobird"
+    caps: []
     version: "0.1.0"
-    ffi: Ffi {
-        symbols: ["game_*", "paint_*"]
-    }
 }

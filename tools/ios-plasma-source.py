@@ -45,7 +45,7 @@ def assemble(root):
         for file in source.glob("*.blood"):
             shutil.copyfile(file, root / folder / file.name)
     (root / "workspace.blood").write_text(
-        'Workspace { members: [".", "client", "mobile", "ios/bridge", "src", '
+        'Workspace { members: [".", "client", "mobile", "bridge", "src", '
         '".blood-native/native", ".blood-native/host", "layout"], toolchain: "0.0.27" }\n')
     shutil.copyfile(vendor / "LICENSE", root / "build/mobile/BLOOD-NATIVE-MIT.txt")
     shutil.copyfile("plasma/ios/README.md", root / "README.md")

@@ -1,4 +1,4 @@
-namespace apple
+namespace bridge
 
 @export("hgb_open")
 pub fn open(pack: [u8], profile: [u8], seed: u32) -> u64 {

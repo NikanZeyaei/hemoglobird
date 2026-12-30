@@ -13,10 +13,10 @@ layout="$src/.build/android/layout"
 # Keep game sources identical across the regular and Plasma targets.
 game="$out/game"
 rm -rf "$game"
-mkdir -p "$game"/{client,mobile,android/bridge}
+mkdir -p "$game"/{client,mobile,bridge}
 cp *.blood "$game/"
-for dir in client mobile android/bridge; do cp "$dir/"*.blood "$game/$dir/"; done
-echo 'Workspace { members: [".", "client", "mobile", "android/bridge"], toolchain: "0.0.27" }' >"$game/workspace.blood"
+for dir in client mobile bridge; do cp "$dir/"*.blood "$game/$dir/"; done
+echo 'Workspace { members: [".", "client", "mobile", "bridge"], toolchain: "0.0.27" }' >"$game/workspace.blood"
 
 bridge="$src/standalone/android/bridge.c"
 cflags=(-I"$src/packages/blood-native/ios" -I"$src/standalone/layout" -O2 -fPIC -shared -Wl,--no-undefined)
@@ -56,7 +56,7 @@ build_library() {
 }
 build_library "$layout" layout liblayout --rt-prefix bnl
 build_library "$work" bn_host libbloodapp
-build_library "$game" droid libhemoglobird --rt-prefix hgb
+tools/android-jni "${1:-android}" "$lib" "$game"
 "$compiler" "${cflags[@]}" "$bridge" "$src/standalone/layout/adapter.c" -L"$lib" -lbloodapp -llayout -lm -o "$lib/libbloodnative.so"
 
 rm -rf "$out/java"

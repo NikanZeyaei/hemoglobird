@@ -1,0 +1,26 @@
+namespace browser
+
+@export("game_size")
+pub fn game_size() -> u32 {
+    std.mem.size_of<hemoglobird.Game>().to_u32()
+}
+
+@export("game_init")
+pub fn game_init(mut g: hemoglobird.Game, seed: u32, best: i32) {
+    g = hemoglobird.new_game(seed, best)
+}
+
+@export("game_score")
+pub fn game_score(g: hemoglobird.Game) -> i32 { g.score }
+
+@export("game_phase")
+pub fn game_phase(g: hemoglobird.Game) -> hemoglobird.Phase { g.phase }
+
+@export("game_action")
+pub fn game_action(mut g: hemoglobird.Game, key: [u8]) -> hemoglobird.Sound {
+    let name = std.text.from_utf8_slice(key) ?? ""
+    hemoglobird.act(mut g, name)
+}
+
+@export("game_tick")
+pub fn game_tick(mut g: hemoglobird.Game) -> hemoglobird.Sound { hemoglobird.step(mut g) }

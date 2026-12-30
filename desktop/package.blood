@@ -1,11 +1,12 @@
 Package {
     name: "desktop.native"
+    caps: [.Env, .Fs, .Process, .Stdio]
     version: "0.1.0"
     entry: "desktop.native.main"
     deps: [
-        Dep { name: "client" },
-        Dep { name: "hemoglobird", allow_ffi: true },
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
+        Dep { name: "client", caps: [.Env, .Fs] },
+        Dep { name: "hemoglobird", caps: [] },
+        Dep { name: "ui", source: .Blood, caps: [], allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
     ]
     ffi: Ffi {
         symbols: ["snd_pcm_*"]
