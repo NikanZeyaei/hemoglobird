@@ -81,16 +81,7 @@ jobs:
           $game = Start-Process dist\hemoglobird.exe -PassThru -RedirectStandardError "$env:RUNNER_TEMP\stderr.txt"
           Start-Sleep 8
           if ($game.HasExited) { throw "hemoglobird.exe exited with code $($game.ExitCode): $(Get-Content -Raw $env:RUNNER_TEMP\stderr.txt)" }
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $shot = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-          [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen(0, 0, 0, 0, $shot.Size)
-          $shot.Save("$env:RUNNER_TEMP\window.png")
           Stop-Process $game
-      - uses: actions/upload-artifact@v7
-        with:
-          name: screenshot
-          path: ${{ runner.temp }}\window.png
       - name: Package
         run: |
           name="hemoglobird-$VERSION-windows-x86_64"
@@ -177,7 +168,7 @@ jobs:
             echo '| File | Install | Size | SHA-256 |'
             echo '| --- | --- | --- | --- |'
             row windows-x86_64.zip 'Windows 10 or 11 (x86-64): unzip and run `hemoglobird.exe`'
-            row linux-x86_64.tar.gz 'Linux (x86-64, glibc 2.39+, Vulkan): extract and run `./hemoglobird`'
+            row linux-x86_64.tar.gz 'Linux (x86-64, glibc 2.38+, Vulkan): extract and run `./hemoglobird`'
             row android-arm64.apk 'Android 9+ (ARM64): open the APK and allow installing it'
             echo
             echo 'Check a download with `sha256sum -c --ignore-missing SHA256SUMS.txt`, or `Get-FileHash` on Windows.'
