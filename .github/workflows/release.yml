@@ -12,18 +12,18 @@ permissions:
 
 env:
   BLOOD_VERSION: 0.0.26
-  BLOOD_INSTALL: https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install
+  BLOOD_INSTALL: https://raw.githubusercontent.com/anomalyco/blood/5e39bf1df33b6f948a10ad29dc8060682bf0233d/tools/install # v0.0.26
   VERSION: ${{ github.event.release.tag_name || 'dev' }}
 
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install packages
@@ -35,12 +35,13 @@ jobs:
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
       - name: Install Blood
         run: |
-          curl -fsSL "$BLOOD_INSTALL/install.sh" | sh -s -- --version "$BLOOD_VERSION"
+          curl -fsSL "$BLOOD_INSTALL/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "$BLOOD_VERSION"
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - run: make check
       - run: make linux-package test-linux
       - run: mv dist/hemoglobird-linux-x86_64.tar.gz "dist/hemoglobird-$VERSION-linux-x86_64.tar.gz"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux
           path: dist/hemoglobird-*.tar.gz
@@ -54,11 +55,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: pip install Pillow
@@ -88,7 +89,7 @@ jobs:
           mkdir -p "build/$name"
           cp dist/hemoglobird.exe dist/game.pack windows/README.md web/ASSET-LICENSE.txt linux/licenses/BLOOD-MIT.txt "build/$name/"
           (cd build && 7z a "../dist/$name.zip" "$name")
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
           path: dist/hemoglobird-*.zip
@@ -97,14 +98,14 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -116,7 +117,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
       - name: Install Blood
         run: |
-          curl -fsSL "$BLOOD_INSTALL/install.sh" | sh -s -- --version "$BLOOD_VERSION"
+          curl -fsSL "$BLOOD_INSTALL/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "$BLOOD_VERSION"
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           "$HOME/.blood/bin/blood" toolchain install 0.0.27
       - name: Build and sign
@@ -129,7 +131,7 @@ jobs:
           make android-plasma
           rm "$ANDROID_KEYSTORE"
           mv dist/hemoglobird-plasma-android-arm64.apk "dist/hemoglobird-$VERSION-android-arm64.apk"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
           path: dist/hemoglobird-*.apk
@@ -142,7 +144,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
