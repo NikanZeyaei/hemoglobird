@@ -78,9 +78,9 @@ jobs:
       - name: Launch the window
         shell: pwsh
         run: |
-          $game = Start-Process dist\hemoglobird.exe -PassThru
+          $game = Start-Process dist\hemoglobird.exe -PassThru -RedirectStandardError "$env:RUNNER_TEMP\stderr.txt"
           Start-Sleep 8
-          if ($game.HasExited) { throw "hemoglobird.exe exited with code $($game.ExitCode)" }
+          if ($game.HasExited) { throw "hemoglobird.exe exited with code $($game.ExitCode): $(Get-Content -Raw $env:RUNNER_TEMP\stderr.txt)" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $shot = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
