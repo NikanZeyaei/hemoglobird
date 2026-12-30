@@ -147,7 +147,7 @@ pub fn main() -> u8 {
                 return 1
             }
         }
-        let dir = std.path.parent(exe) ?? "."
+        let dir = std.path.parent_in(std.path.host_flavor(), exe) ?? "."
         if args.len() > 0 && args[0] == "--licenses" {
             std.sys.Stdio.eprintln(std.sys.Fs.read_text("$dir/ASSET-LICENSE.txt") ?? "See ASSET-LICENSE.txt")
             return 0
