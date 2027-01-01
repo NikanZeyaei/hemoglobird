@@ -1,4 +1,4 @@
-"""Generate six short, deterministic arcade sound effects at the mixer rate."""
+"""Generate eight short, deterministic arcade sound effects at the mixer rate."""
 import math
 from pathlib import Path
 from random import Random
@@ -37,3 +37,9 @@ render('hit', .235, [(0,.17,240,43,.9,.35),(0,.21,150,40,.45,.92),(.03,.09,740,2
                      (.09,.115,350,720,.26,.05)])
 render('die', .42, [(0,.28,536,74,.38,.08),(.28,.118,564,1080,.26,.04)])
 render('swoosh', .18, [(0,.17,180,260,.42,.89),(.036,.13,294,581,.24,.21)])
+
+# A thicker pulse and sharper clack once the run reaches its first wax seal.
+render('rush', .32, [(0,.29,171,53,1.05,.04),(.012,.19,361,110,.52,.03),
+                     (.013,.08,885,1420,.25,0),(.088,.18,116,56,.52,.01)])
+render('snap', .215, [(0,.195,212,69,.95,.09),(0,.042,1130,448,.69,.4),
+                      (.023,.075,605,181,.46,.27),(.051,.15,142,62,.37,.04)])

@@ -14,7 +14,7 @@ if [[ ${1:-} == plasma ]]; then
     out=build/plasma
     manifest=plasma/android/AndroidManifest.xml
     apk=dist/hemoglobird-plasma-android-arm64.apk
-    sources=("$app"/{Native,GameWindow}.java plasma/android/PlasmaActivity.java "$out/java/dev/bloodnative/tour/"*.java)
+    sources=("$app"/{Native,GameWindow,ReceiptProvider}.java plasma/android/PlasmaActivity.java "$out/java/dev/bloodnative/tour/"*.java)
     libraries=("$out/zxing.jar")
 fi
 stage=$(mktemp -d "$out/apk.XXXXXXXX")

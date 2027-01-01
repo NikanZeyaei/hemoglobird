@@ -15,6 +15,10 @@ case $1 in
         ;;
     host)
         build=()
+        # A system JDK is sufficient. Use the local toolchain only as a fallback.
+        if [[ -z ${JAVA_HOME:-} ]] && ! command -v javac >/dev/null; then
+            source tools/android-env
+        fi
         java=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
         compile=(clang -I"$java/include" -I"$java/include/linux")
         ;;

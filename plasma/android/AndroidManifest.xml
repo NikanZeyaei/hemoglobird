@@ -1,10 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.hemoglobird.plasma" android:versionCode="2" android:versionName="0.1.1">
+    package="org.hemoglobird.plasma" android:versionCode="3" android:versionName="0.2.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
     <application android:label="Hemoglobird Plasma" android:icon="@drawable/icon"
         android:theme="@style/Game" android:allowBackup="false" android:appCategory="game"
         android:extractNativeLibs="false" android:enableOnBackInvokedCallback="true">
         <meta-data android:name="plasma.modules" android:value="enabled,"/>
+        <provider android:name="org.hemoglobird.game.ReceiptProvider"
+            android:authorities="org.hemoglobird.plasma.receipts"
+            android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name="dev.bloodnative.tour.PlasmaActivity" android:launchMode="singleTop" android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode">
             <intent-filter>

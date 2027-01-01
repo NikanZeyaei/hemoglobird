@@ -10,7 +10,7 @@ with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
     archive.writestr(str(root / "package.lock"), 'Lock { deps: [] }\n')
     archive.write("ios/README.md", root / "README.md")
     for pattern in (
-        "package.blood", "main*.blood", "scene.blood",
+        "*.blood",
         "client/*.blood", "mobile/*.blood", "bridge/*.blood",
         "ios/*.swift", "ios/Info.plist", "ios/*.xcconfig", "ios/Assets.xcassets/**/*.json",
         "ios/Assets.xcassets/**/*.png", "ios/*.xcodeproj/project.pbxproj",
@@ -21,5 +21,6 @@ with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         if not files:
             raise FileNotFoundError(pattern)
         for file in files:
-            archive.write(file, root / file)
+            if file.name != "workspace.blood":
+                archive.write(file, root / file)
 print(dest)

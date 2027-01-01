@@ -28,6 +28,8 @@ pub struct Game {
     pub phase: Phase = .Title
     pub panel: Panel = .None
     pub age: i32 = 0
+    ambient: i32 = 0
+    pulse: Pulse = Pulse {}
     ground: i32 = 0
     travel: i32 = 0
     y: f64 = 210.0
@@ -71,7 +73,7 @@ priv fn ready(mut g: Game) {
     let n = g.round + 1
     let best = std.num.max(g.best, g.score)
     let roll = std.rand.splitmix_word(g.seed.to_u64(), n.to_u64())
-    g = Game { phase: .Ready, round: n, seed: g.seed, best, ground: g.ground }
+    g = Game { phase: .Ready, round: n, seed: g.seed, best, ambient: g.ambient, ground: g.ground }
     if n > 1 {
         g.color = (roll % 3).to_i32()
         g.night = ((roll >> 8) % 2).to_i32()
@@ -102,7 +104,7 @@ pub fn act(mut g: Game, key: str) -> Sound {
     }
     if key == "home" || (key == "back" && (g.phase == .Ready || g.phase == .Results)) {
         let best = if g.phase == .Results { std.num.max(g.score, g.best) } else { g.best }
-        g = Game { seed: g.seed, round: g.round, best }
+        g = Game { seed: g.seed, round: g.round, best, ambient: g.ambient }
         return .Swoosh
     }
     match g.phase {
@@ -182,13 +184,18 @@ priv fn fly(mut g: Game) -> Sound {
 pub fn step(mut g: Game) -> Sound {
     if g.phase == .Paused || g.panel != .None { return .Silent }
     g.age += 1
+    g.ambient += 1
     if g.phase == .Title || g.phase == .Ready || g.phase == .Flight {
         g.ground = (g.ground + 1) % 24
         g.wing = (g.wing + 1) % 40
     }
     match g.phase {
         .Ready | .Title => { g.y = (210 + bob(g.age)).to_f64() }
-        .Flight => return fly(mut g)
+        .Flight => {
+            let cue = fly(mut g)
+            if cue != .Hit { sample(mut g) }
+            return cue
+        }
         .Falling => {
             if g.age <= 10 { return .Silent }
             if g.y < FLOOR {

@@ -39,11 +39,12 @@ android_merged_resources=$PWD/android/res
 android_resource_apk=$PWD/dist/$apk
 android_custom_package=org.hemoglobird.game
 CONFIG
-javac -proc:none -cp "$cp" -d "$out/classes" "tests/mobile/$test.java"
+javac -proc:none -cp "$cp" -d "$out/classes" "tests/mobile/$test.java" tests/mobile/ReceiptCheck.java
 # Each SDK needs its own process to load the same native library.
 for api in ${ANDROID_TEST_APIS:-28 35 36}; do
     echo "Android API $api"
-    java -ea -Djava.library.path="$lib" -Dmaven.repo.local="$repo" \
+    # Robolectric uses FileDescriptor.fd to close a shared PNG on API 35+.
+    java -ea --add-opens=java.base/java.io=ALL-UNNAMED -Djava.library.path="$lib" -Dmaven.repo.local="$repo" \
         -Drobolectric.enabledSdks="$api" -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 \
         -cp "$cp" org.junit.runner.JUnitCore "org.hemoglobird.game.$test"
 done

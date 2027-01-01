@@ -1,0 +1,8 @@
+Package {
+    name: "receipt"
+    caps: [.Env, .Fs]
+    deps: [
+        Dep { name: "client", caps: [.Env, .Fs] },
+        Dep { name: "image", source: .Blood, caps: [] },
+    ]
+}

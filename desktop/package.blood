@@ -1,10 +1,11 @@
 Package {
     name: "desktop.native"
     caps: [.Env, .Fs, .Process, .Stdio]
-    version: "0.1.1"
+    version: "0.2.0"
     entry: "desktop.native.main"
     deps: [
         Dep { name: "client", caps: [.Env, .Fs] },
+        Dep { name: "receipt", caps: [.Env, .Fs] },
         Dep { name: "hemoglobird", caps: [] },
         Dep { name: "ui", source: .Blood, caps: [], allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
     ]

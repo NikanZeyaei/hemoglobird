@@ -10,6 +10,8 @@ final class BloodGame {
         static let save = Requests(rawValue: 64)
         static let share = Requests(rawValue: 128)
         static let muted = Requests(rawValue: 512)
+        static let flight = Requests(rawValue: 2048)
+        static let rush = Requests(rawValue: 4096)
 
         func play(_ index: Int) -> Bool { rawValue & (index == 5 ? 1024 : 2 << index) != 0 }
     }

@@ -1,6 +1,7 @@
 namespace browser
 
 priv extern service Canvas {
+    fn ink(x: i32, y: i32, w: i32, h: i32, color: u32) = "paint_ink"
     fn stamp(name: [u8], x: i32, y: i32) = "paint_stamp"
     fn sky(night: i32) = "paint_sky"
     fn pipe(x: i32, top: i32, bottom: i32, red: i32) = "paint_pipe"
@@ -20,6 +21,7 @@ pub fn game_draw(g: hemoglobird.Game, margin: i32, top_edge: i32) needs { Canvas
     hemoglobird.compose(mut scene, g, margin, top_edge)
     for cmd in scene.commands {
         match cmd {
+            .Ink { x, y, w, h, color } => Canvas.ink(x, y, w, h, color)
             .Stamp { name, x, y } => Canvas.stamp(name, x, y)
             .Sky { night } => Canvas.sky(night)
             .Pipe { x, top, bottom, red } => Canvas.pipe(x, top, bottom, red)

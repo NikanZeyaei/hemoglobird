@@ -24,3 +24,11 @@
          switch node.kind {
          case "Paragraph": return spareLabels.popLast() ?? Words()
          case "ScrollView":
+--- Modules.swift
++++ Modules.swift
+@@ -186,3 +186,4 @@
+             }
+-            let share = UIActivityViewController(activityItems: [text], applicationActivities: nil)
++            let items = (host as? GameController)?.receiptItems(text) ?? [text]
++            let share = UIActivityViewController(activityItems: items, applicationActivities: nil)
+             share.popoverPresentationController?.sourceView = root

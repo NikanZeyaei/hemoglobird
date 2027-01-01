@@ -46,12 +46,12 @@ pixels = surface(288, 624, 32, 0)
 assert frame(game, 1, pixels, len(pixels)) == 1
 assert pixels.raw == (root / "android.rgba").read_bytes()
 assert tap(80, 386) == 32
-assert tap(144, 266) == 2
+assert tap(144, 266) == 2 | 2048
 frame(game, 16666668, pixels, len(pixels))
 send(game, 0, 0, 0)
 frame(game, 4000000000, pixels, len(pixels))
 assert frame(game, 4200000000, pixels, len(pixels)) == 0
-assert tap(144, 297) == 32
+assert tap(144, 297) == 32 | 2048
 flags = 0
 for n in range(1, 41):
     flags |= frame(game, 4200000000 + n * 50000000, pixels, len(pixels))
@@ -83,7 +83,7 @@ for tick in range(2001):
     if tick == 400:
         send(game, 0, 0, 0)
     if tick == 450:
-        assert tap(480, 241) == 32
+        assert tap(480, 241) == 32 | 2048
     if tick in taps:
         assert tap(144, 266) & 2
 assert score(game) == 10 and flags & 4 and flags & 64

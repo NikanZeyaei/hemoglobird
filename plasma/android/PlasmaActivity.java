@@ -18,6 +18,8 @@ public final class PlasmaActivity extends MainActivity {
         return game.mount(profile, save, share);
     }
 
+    void shareReceipt(String text) { game.shareReceipt(text); }
+
     @Override public void onBackPressed() { game.back(); }
     @Override protected void onResume() { super.onResume(); game.resume(); }
     @Override protected void onPause() { game.pause(); super.onPause(); }

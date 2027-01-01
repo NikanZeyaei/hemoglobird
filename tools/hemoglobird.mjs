@@ -101,34 +101,118 @@ for(let i=0;i<4;i++)asset('jaw'+i,52,320,g=>{
 });
 let seed=859;
 function rand(n){ seed=seed*16807%2147483647;return Math.floor(seed/2147483647*n) }
-for(const night of [0,1])asset(night?'background-night':'background-day',288,400,g=>{
-  const {dot,rect,oval,poly}=g;
-  for(let y=0;y<400;y++)rect(mix('1b0b30',night?'673884':'ab3f78',(y/400)**1.6),0,y,288,1);
-  for(let i=0;i<117;i++){
-    const x=rand(283)+2,y=rand(340)+4;
-    star(g,x,y,i%14?rand(2):3,i%6?'bd7daf':cream);
-  }
-  for(const [x,y,r] of [[35,86,18],[237,114,22],[38,271,17],[231,308,27],[102,336,17]]){
-    const c=night?'573071':'713063';
-    oval(c,x,y,r,Math.floor(r*.58));oval(c,x-17,y+3,14,6);oval(c,x+17,y+3,16,6);
-    rect(c,x-32,y+4,72,4);rect('a24c81',x-5,y-Math.floor(r*.58),10,2);
-    rect(c,x+15,y+12,28,2);
-  }
-  for(let row=0;row<2;row++){
-    const c=row?'210e33':'4c1c50';
-    for(let x=0;x<288;){
-      const w=24+rand(20),y=338+rand(31)+row*18,h=14+rand(21);
-      rect(c,x,y,w,400-y);poly(c,x-3,y,x+w/2|0,y-h,x+w+3,y);
-      rect(c,x+4,y-18,6,17);rect(c,x+3,y-20,8,4);
-      if(rand(2))rect(c,x+w-10,y-22,6,20);
-      for(let j=6;j<w-6;j+=13)if(rand(4)){
-        const a=row?'ffc172':'bb5971';
-        rect(a,x+j,y,7,11);rect(a,x+j+1,y-2,5,3);
-        rect(c,x+j+3,y-2,1,14);rect(c,x+j,y+3,7,1);
+// Keep the sky opaque. Short, transparent strips below it scroll independently.
+for(const light of ['day','night']){
+  const night=light==='night';
+  asset('background-'+light,288,400,g=>{
+    const mid=night?'432566':'67224f',low=night?'ac6596':'f16874';
+    for(let y=0;y<400;y++){
+      const c=y<222?mix('1b0b30',mid,(y/222)**1.6):mix(mid,low,(y-222)/178);
+      g.rect(c,0,y,288,1);
+    }
+    for(let i=0;i<128;i++){
+      const x=rand(282)+3,y=rand(300)+5;
+      star(g,x,y,i%19?rand(2):2,i%7?(night?'9993cc':'bd7daf'):cream);
+    }
+  });
+
+  // Both cloud strips wrap at the canvas edge. Give the lower wisps a
+  // narrow band of reflected sunset and leave a large interval of clear sky.
+  for(const high of [true,false])asset((high?'wisp-':'mist-')+light,288,68,g=>{
+    const {rect,oval}=g;
+    const [shade,body,rim]=high
+      ?night?['392051','442560','6a427f']:['491c41','582148','853660']
+      :night?['5b3679','6b3c7f','9a5598']:['882960','9f3462','de566f'];
+    function cloud(x,y,r){
+      const small=Math.floor(r*.58);
+      for(const [dx,dy,w,h] of [[0,0,r,small],[-r,3,small,small-3],[r,5,r-3,small-2]]){
+        oval(rim,x+dx,y+dy,w,h);
+        oval(body,x+dx,y+dy+2,w,h);
       }
-      x+=w+1;
+      rect(body,x-r-small-7,y+5,r*4+10,6);
+      rect(shade,x-r-small-7,y+10,r*4+10,3);
+      rect(shade,x-r,y+15,r*2,2);
+      rect(shade,x+2*r-11,y+20,20,1);
+      rect(rim,x-r-small-10,y+6,19,1);
+      rect(rim,x+r+9,y+17,16,1);
+    }
+    cloud(46,high?41:19,high?17:21);
+    cloud(205,high?16:45,high?15:28);
+  });
+
+  asset('towers-'+light,288,124,g=>{
+    const {rect,poly,oval}=g;
+    const wall=night?'4c295e':'722350',shade=night?'39204d':'561e48';
+    const glint=night?'98639e':'d66175',light=night?'ffbe95':'ffb171';
+    for(let x=0;x<288;x+=24){
+      const y=58+rand(26),tip=y-9-rand(18);
+      rect(wall,x,y,24,124);poly(wall,x-2,y,x+12,tip,x+26,y);
+      rect(wall,x+5,y-16,4,17);rect(shade,x+16,y,8,124);
+      for(let i=0;i<3;i++)if(rand(2))rect(glint,x+4+5*i,y+4,2,7);
+    }
+    // A belfry above the terraced roofs, flanked by two needle spires.
+    for(const x of [45,224,263]){
+      const y=x===45?37:x===224?55:50;
+      rect(shade,x-9,y,19,110);rect(wall,x-8,y,13,110);
+      poly(shade,x-12,y,x,y-30,x+12,y);
+      poly(wall,x-12,y,x,y-30,x-2,y);
+      rect(shade,x,y-33,1,10);rect(shade,x-2,y-30,5,1);
+      rect(shade,x-11,y,23,2);rect(glint,x-7,y+2,10,1);
+      if(x===45){
+        oval(shade,x,y+12,8,8);oval(light,x,y+12,6,6);
+        rect(wall,x,y+8,1,5);rect(wall,x,y+12,4,1);
+        rect(shade,x-10,y+21,21,3);
+      }else{
+        for(const dx of [-5,0,5])rect(glint,x+dx-1,y+6,2,10);
+      }
+    }
+  });
+}
+
+// Eight houses fit the 288px repeat. The left windows are candle mounts,
+// centered at x = 36 * house + 10 and y = 373 + (house % 3) * 6.
+function pane({rect,poly},x,y,c){
+  poly(c,x-3,y-3,x,y-7,x+4,y-3);rect(c,x-3,y-3,7,10);
+  rect('220e32',x,y-5,1,12);rect('220e32',x-3,y,7,1);
+}
+asset('roofs',288,76,g=>{
+  const {rect,poly}=g;
+  for(let i=0;i<8;i++){
+    const x=36*i,y=38+i%3*6,h=[23,15,32,18,26,20,17,31][i];
+    const wall=i%2?'2b123e':'210e33',shade='190c2b';
+    rect(wall,x,y,36,76);rect(shade,x+27,y,9,76);
+    rect(wall,x+5,y-h+4,5,h);rect(wall,x+4,y-h+3,7,3);
+    poly(shade,x,y,x+18,y-h,x+36,y);
+    poly(wall,x,y,x+18,y-h,x+30,y);
+    poly('532052',x,y,x+18,y-h,x+2,y);
+    rect(shade,x,y,36,2);
+    if(h>20){rect(shade,x+15,y-10,6,9);rect('c35b79',x+17,y-8,2,4)}
+    for(const dx of [10,22]){
+      const c=dx===10?'5a2b52':i%3?'fb995d':'86405e';
+      pane(g,x+dx,y+11,c);
+      rect(shade,x+dx-5,y+18,11,2);
+      rect('421941',x+dx-4,y+19,9,1);
+      if(i%2)pane(g,x+dx,y+31,'512245');
     }
   }
+});
+asset('candle',7,15,g=>pane(g,3,7,'ffcf7e'));
+asset('flare',11,19,g=>{
+  g.oval('8a294e',5,9,5,8); g.oval('f75a58',5,9,4,7);
+  pane(g,5,9,'fff3b0');
+});
+for(let i=0;i<2;i++)asset('spark'+i,11,11,g=>{
+  star(g,5,5,i?4:2,i?'ffad9d':'e393ab');
+  star(g,5,5,i?2:1,cream);
+});
+for(let i=0;i<3;i++)asset('bat'+i,21,13,g=>{
+  const color='2a1039',tip=[0,4,9][i],elbow=[2,3,6][i];
+  for(const side of [-1,1]){
+    const x=dx=>10+side*dx;
+    g.poly(color,10,8,x(5),elbow,x(10),tip,x(8),tip+3,
+      x(8),tip+5,x(6),tip+4,x(4),tip+6,x(3),tip+5,x(1),10);
+  }
+  g.oval(color,10,8,2,2);g.rect(color,9,4,1,3);g.rect(color,11,4,1,3);
 });
 for(const big of [false,true]){
   const r=big?80:35,n=2*r+4;
@@ -277,7 +361,7 @@ for(const [path,size] of [['web/icon.png',48],['ios/Assets.xcassets/AppIcon.appi
 }
 
 // The title has room for a second scale of pixel art and a full wing stroke.
-for(let f=0;f<3;f++)asset('portrait'+f,70,54,g=>{
+for(const pose of ['portrait','blink','glance'])for(let f=0;f<3;f++)asset(pose+f,70,54,g=>{
   const {oval,poly,rect,dot}=g;
   oval('870d32',33,30,25,20);oval('c70c39',33,29,24,19);
   oval('f82046',34,27,23,17);oval('ff3552',33,24,19,14);
@@ -288,7 +372,14 @@ for(let f=0;f<3;f++)asset('portrait'+f,70,54,g=>{
   oval(white,36,12,4,1);oval(white,41,14,2,1);dot(white,44,16);
   oval(ink,46,28,12,10);oval(cream,46,28,10,8);
   rect(red,33,17,24,6);rect(ink,33,21,25,3);
-  oval(ink,51,25,4,4);dot(cream,53,24);
+  if(pose==='blink'){
+    oval(red,46,28,10,8);rect(red,34,21,24,4);
+    rect(ink,35,28,22,3);rect(ink,35,26,3,3);rect(ink,54,26,3,3);
+  }else{
+    const pupil=pose==='glance'?41:51;
+    oval(ink,pupil,25,4,4);dot(cream,pupil+2,24);
+    if(pose==='glance')poly(ink,33,21,57,21,57,23,35,26);
+  }
   poly(ink,57,22,67,26,68,29,57,33);
   poly('ff972b',58,24,66,27,58,30);rect('ffdc76',59,25,3,1);
   poly(ink,43,37,57,34,51,46,48,46);poly(cream,46,37,54,36,50,44);

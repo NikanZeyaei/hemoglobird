@@ -3,6 +3,7 @@ namespace hemoglobird
 // The web and native renderers consume the same ordered drawing commands.
 // Coordinates are relative to the 288 x 512 portrait playfield.
 pub enum Draw {
+    Ink { x: i32, y: i32, w: i32, h: i32, color: u32 }
     Stamp { name: str, x: i32, y: i32 }
     Sky { night: i32 }
     Pipe { x: i32, top: i32, bottom: i32, red: i32 }
@@ -58,7 +59,7 @@ priv fn Scene.scores(mut out: Scene) {
     out.commands.push(.Scores)
 }
 
-priv fn Scene.stamp(mut out: Scene, name: str, x: i32, y: i32) {
+pub fn Scene.stamp(mut out: Scene, name: str, x: i32, y: i32) {
     out.commands.push(.Stamp { name: name.clone(), x, y })
 }
 
@@ -73,12 +74,22 @@ priv fn pair(mut out: Scene, x: i32, center: i32, red: i32, behind: i32 = 0) {
     out.pipe(x, center - half, center + half, style)
 }
 
-priv fn course(mut out: Scene, g: Game, bird: i32, margin: i32) {
+priv fn course(mut out: Scene, g: Game, bird: i32, margin: i32, shake: i32) {
     let start = bird + FIRST - g.travel
     let i = std.num.max(0, (-margin - start - 26) / SPACING)
     while start + i * SPACING <= 314 + margin {
         let x = start + i * SPACING
-        pair(mut out, x, gap_center(g, i), g.night, bird-x)
+        let center = gap_center(g, i)+shake
+        pair(mut out, x, center, g.night, bird-x)
+        // The wet mark stays fixed to this gate until it leaves the screen.
+        let elapsed = bird-x-BITE_END
+        if elapsed >= 0 {
+            out.stamp("stain", x, center)
+            if elapsed < 26 {
+                out.stamp("bead", x+22+elapsed/2, center-8+elapsed*elapsed/18)
+                out.stamp("mist", x-25-elapsed, center+elapsed*elapsed/22)
+            }
+        }
         i += 1
     }
 }
@@ -101,7 +112,7 @@ priv fn menu(mut out: Scene, g: Game) {
         out.stamp("drop", 221, 141 + drip*drip/16)
     }
     let frame = if g.wing >= 30 { 1 } else { g.wing / 10 }
-    out.art("portrait$frame", 158 + lift, 2.0)
+    out.art(portrait_frame(g, frame), 158 + lift, 2.0)
     out.button("play", 144, 321, 180, 54)
     out.button("scores", 115, 380, 46, 46)
     out.button("rate", 173, 380, 46, 46)
@@ -111,10 +122,11 @@ priv fn menu(mut out: Scene, g: Game) {
 priv fn results(mut out: Scene, g: Game, bird: i32) {
     let t = g.age
     out.veil(-0.38)
+    if t >= 24 { out.art("wordmark", 65, 1.0) }
     let slide = std.num.max(0, 49 - t)
     let y = 119 + slide * slide / 4
     if t >= 8 { out.art("card", y, 1.0) }
-    let duration = std.num.clamp(g.score * 3, 1, 81)
+    let duration = std.num.clamp(g.score * 3, 1, 16)
     let elapsed = std.num.clamp(t - 49, 0, duration)
     let count = g.score * elapsed / duration
     if t >= 14 {
@@ -171,8 +183,14 @@ pub fn compose(mut out: Scene, g: Game, margin: i32, top: i32, touch: bool = fal
     out.commands.clear()
     let bird = 74 - std.num.min(56, margin / 3)
     let wide = margin >= 104
+    let shake: i32 = 0
+    if g.phase == .Falling && g.age < 18 {
+        let kicks: [i32; 9] = [3, -3, 2, -2, 1, -1, 1, -1, 0]
+        shake = kicks[(g.age/2).to_u64()]
+    }
     out.sky(g.night)
     if g.phase != .Title { out.stamp("moon", 55, 119) }
+    atmosphere(mut out, g, margin, top)
     if g.phase == .Title {
         // Extend the skyline and frame the title on landscape screens.
         if wide {
@@ -181,9 +199,10 @@ pub fn compose(mut out: Scene, g: Game, margin: i32, top: i32, touch: bool = fal
             pair(mut out, 144 + offset, 242, 0)
         }
     } else if g.phase != .Ready {
-        course(mut out, g, bird, margin)
+        course(mut out, g, bird + shake, margin, -shake)
     }
     out.base(g.ground)
+    if g.phase != .Title { monitor(mut out, g) }
     if g.panel != .None {
         overlay(mut out, g.panel)
         return
@@ -196,13 +215,14 @@ pub fn compose(mut out: Scene, g: Game, margin: i32, top: i32, touch: bool = fal
             if age > 4 { out.stamp("mist", bird-11-age*3/2, g.flap_y+age/4) }
         }
         if g.phase == .Falling {
-            spray(mut out, bird, g.impact_y, g.age)
+            spray(mut out, bird + shake, g.impact_y-shake, g.age)
+            out.stamp("splat", bird + shake, g.impact_y-shake)
             if g.age < 6 { out.stamp("pop", bird, g.impact_y) }
         }
         if g.phase == .Falling && g.y >= FLOOR {
             out.stamp("puddle", bird, 389)
         } else if g.phase != .Results {
-            out.bird(bird, g.y.round().to_i32(), g.color, wing, g.angle, 1.0)
+            out.bird(bird + shake, g.y.round().to_i32()-shake, g.color, wing, g.angle, 1.0)
         }
     }
     let right = 288 + margin - side
@@ -233,6 +253,7 @@ pub fn compose(mut out: Scene, g: Game, margin: i32, top: i32, touch: bool = fal
             out.number(g.score, 144, 51, 0)
         }
         .Results => {
+            out.stamp("splat", bird, g.impact_y)
             results(mut out, g, bird)
             if g.age >= 65 { tools(mut out, right, top, touch) }
         }

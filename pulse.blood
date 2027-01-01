@@ -1,0 +1,71 @@
+namespace hemoglobird
+
+// One column every two simulation ticks. Fixed storage also works in the
+// freestanding Wasm game, where the host allocates the Game struct directly.
+@repr(C)
+priv struct Pulse {
+    trace: [i32; 208] = [0; 208]
+    head: u64 = 0
+}
+
+// Age of the latest point, with a second beat when that gate bites.
+priv fn beat_age(g: Game) -> i32 {
+    if g.travel < FIRST { return 999 }
+    let age = (g.travel - FIRST) % SPACING
+    if age < BITE_END { age } else { age - BITE_END }
+}
+
+priv fn signal(g: Game) -> i32 {
+    let age = beat_age(g)
+    // A scoring impulse is stronger than a wing stroke on the same tick.
+    if age < 30 {
+        let shape: [i32; 15] = [3, 2, -2, -4, 6, 15, 6, -8, -5, 0, 1, 3, 3, 2, 0]
+        let second = (g.travel - FIRST) % SPACING >= BITE_END
+        let gain = (if second { 7 } else { 10 }) + std.num.min(3, g.score/5)
+        return shape[(age / 2).to_u64()] * gain / 10
+    }
+    0
+}
+
+priv fn sample(mut g: Game) {
+    if g.travel % 2 == 0 { g.pulse.head = (g.pulse.head + 1) % 208 }
+    let value = signal(g)
+    if g.since_flap < 16 {
+        let flap: [i32; 8] = [1, -2, 3, 8, -4, -1, 2, 0]
+        let wing = flap[(g.since_flap / 2).to_u64()]
+        if wing.abs() > value.abs() { value = wing }
+    }
+    g.pulse.trace[g.pulse.head] = value
+}
+
+priv fn monitor(mut out: Scene, g: Game) {
+    let stopped = g.phase == .Falling || g.phase == .Results
+    let beat = beat_age(g)
+    let strong = beat < 17 && !stopped
+    let wing = g.phase != .Ready && g.since_flap < 9
+    let heart = if stopped { "broken" } else if strong { "heart2" } else if wing { "heart1" } else { "heart0" }
+    out.stamp("monitor", 144, 457)
+    out.stamp(heart, 35, 457)
+    // Collapse the recorded waveform over the first 200 ms after impact.
+    let life = if g.phase == .Results { 0 } else if stopped { std.num.max(0, 24-g.age) } else { 24 }
+    let previous: i32 = 457
+    let start: i32 = 55
+    for col in 0..208u64 {
+        let dy = g.pulse.trace[(g.pulse.head+1+col)%208] * life/24
+        let y = 457 - dy
+        let x = 55 + col.to_i32()
+        if previous != y || col == 207 || col == 64 || col == 144 {
+            let color: u32 = if stopped { 0xd42e53 } else if col <= 64 { 0xc23363 }
+                else if col <= 144 { 0xff4166 } else if strong { 0xffdc8b } else { 0xff8191 }
+            // Batch each horizontal run, then join it to the next sample.
+            let width = if previous == y { x-start+1 } else { x-start }
+            if width > 0 { out.commands.push(.Ink { x: start, y: previous, w: width, h: 2, color }) }
+            if previous != y {
+                out.commands.push(.Ink { x, y: std.num.min(y, previous), w: 2, h: (y-previous).abs()+2, color })
+            }
+            start = x+1
+        }
+        previous = y
+    }
+    if !stopped { out.stamp("tip", 263, previous) }
+}

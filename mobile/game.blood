@@ -9,6 +9,9 @@ pub const SAVE: u32 = 64
 pub const SHARE: u32 = 128
 pub const EXIT: u32 = 256
 pub const MUTED: u32 = 512
+// Level flags let the hosts pause the music and select the stronger beat.
+pub const FLIGHT: u32 = 2048
+pub const RUSH: u32 = 4096
 
 pub struct Screen {
     s: client.Session
@@ -62,6 +65,8 @@ priv fn flags(mut v: Screen) -> u32 {
     v.s.audio.cues = 0
     if v.s.dirty { bits |= SAVE }
     if v.s.profile.muted { bits |= MUTED }
+    if v.s.game.phase == .Flight { bits |= FLIGHT }
+    if v.s.game.score >= 10 { bits |= RUSH }
     bits
 }
 

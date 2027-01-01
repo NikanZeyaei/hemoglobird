@@ -30,18 +30,29 @@ priv fn on_resize(mut _image: ui.ImageId, move _msg: u8, move cmds: ui.Cmds<u8>)
     move cmds
 }
 
-priv fn handle(mut s: client.Session, a: client.Assets, mut sh: ui.Window, id: str) needs { ui.WindowHost } {
+priv fn handle(mut s: client.Session, a: client.Assets, mut sh: ui.Window, mut canvas: client.Canvas, id: str) needs { ui.WindowHost, std.sys.Fs, std.sys.Env } {
     if id == "full" {
         if ui.WindowHost.toggle_fullscreen(sh.host_handle()) != 0 { s.fullscreen = !s.fullscreen }
     } else if id == "share" {
         let text = "I scored ${s.game.score} in Hemoglobird! Can you beat it?"
-        s.message(if sh.clipboard_write(text) { "copied" } else { "copyError" })
+        let copied = sh.clipboard_write(text)
+        // A second share should never capture the previous notification.
+        s.notice = ""
+        s.cancel_touch()
+        s.focus = ""
+        canvas.paint(a, s)
+        let png = receipt.encode(canvas) ?? []
+        let home = if std.os.target() is .Windows { "USERPROFILE" } else { "HOME" }
+        let saved = receipt.save(std.os.env(home) ?? "", s.game.score, std.perf.now_ns(), png)
+        let notice = if saved { if copied { "shared" } else { "savedOnly" } }
+            else { if copied { "copiedOnly" } else { "shareFailed" } }
+        s.message(notice)
     } else {
         s.action(a, id)
     }
 }
 
-priv fn run(a: client.Assets, path: str, mut s: client.Session) -> u8 needs { ui.WindowHost, Pcm, std.sys.Fs, std.sys.Stdio } {
+priv fn run(a: client.Assets, path: str, mut s: client.Session) -> u8 needs { ui.WindowHost, Pcm, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     let width: i32 = 1024
     let height: i32 = 640
     let sh = ui.Window.open(width.to_f32(), height.to_f32(), "Hemoglobird", .Dark, .Standard {})
@@ -97,7 +108,7 @@ priv fn run(a: client.Assets, path: str, mut s: client.Session) -> u8 needs { ui
                 repaint = true
             }
             if !id.is_empty() {
-                handle(mut s, a, mut sh, id)
+                handle(mut s, a, mut sh, mut canvas, id)
                 s.compose(canvas)
                 repaint = true
             }

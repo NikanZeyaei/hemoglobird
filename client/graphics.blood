@@ -186,6 +186,10 @@ priv fn button_key(s: Session, name: str, w: i32) -> str {
 pub fn Canvas.paint(mut c: Canvas, a: Assets, s: Session) {
     for cmd in s.scene.commands {
         match cmd {
+            .Ink { x, y, w, h, color } => {
+                let rgba = 0xff000000 | ((color & 255) << 16) | (color & 0xff00) | (color >> 16)
+                c.fill(x, y, w, h, rgba)
+            }
             .Stamp { name, x, y } => {
                 let src = a.region(name)
                 c.blit(a, src, x-src.w/2, y-src.h/2, src.w, src.h)

@@ -238,7 +238,7 @@ function makeFlight(card,k,module){
   const noop=()=>{};
   const game=new WebAssembly.Instance(module,{env:{
     paint_sky:()=>c.drawImage(bg,0,0),paint_pipe:gates,paint_bird:flyer,
-    paint_stamp:noop,paint_base:noop,paint_art:noop,paint_button:noop,paint_badge:noop,paint_number:noop,
+    paint_ink:noop,paint_stamp:noop,paint_base:noop,paint_art:noop,paint_button:noop,paint_badge:noop,paint_number:noop,
     paint_scores:noop,paint_veil:noop
   }}).exports;
   game.__wasm_call_ctors?.();

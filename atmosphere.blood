@@ -1,0 +1,101 @@
+namespace hemoglobird
+
+// A glance over the shoulder or a double blink keeps the wing cycle intact.
+priv fn portrait_frame(g: Game, frame: i32) -> str {
+    let t = g.ambient % 917
+    if (t >= 201 && t < 217) || (t >= 552 && t < 565) || (t >= 587 && t < 599) {
+        return "blink$frame"
+    }
+    if t >= 217 && t < 292 { return "glance$frame" }
+    "portrait$frame"
+}
+
+// Every layer is an independent horizontal loop in world coordinates.
+// The same tile stays at the same position when the window changes size.
+priv fn skyline(mut out: Scene, name: str, scroll: i32, y: i32, margin: i32, clock: i32, pulse: i32 = 999) {
+    let x = -(scroll % 288)
+    while x > -margin { x -= 288 }
+    while x < 288 + margin {
+        out.stamp(name, x + 144, y)
+        if name == "roofs" {
+            for i in 0i32..8 {
+                let wx = x + 36*i + 10
+                let t = (clock + 159*i) % 463
+                if wx < -margin-3 || wx >= 291+margin { continue }
+                // Candlelight runs along the street from left to right on each beat.
+                if pulse >= i*2 && pulse < i*2+13 {
+                    out.stamp("flare", wx, 373 + 6*(i%3))
+                } else if t < 312 || (t > 324 && t < 341) {
+                    out.stamp("candle", wx, 373 + 6*(i%3))
+                }
+            }
+        }
+        x += 288
+    }
+}
+
+priv fn glint(mut out: Scene, x: i32, y: i32, clock: i32) {
+    let t = clock % 247
+    if t < 47 { out.stamp(if t >= 14 && t < 32 { "spark1" } else { "spark0" }, x, y) }
+}
+
+priv fn bat(mut out: Scene, x: i32, y: i32, clock: i32, margin: i32) {
+    if x < -margin-10 || x > 298+margin { return }
+    let wing = (clock / 9) % 4
+    let frame = if wing == 3 { 1 } else { wing }
+    let lift = (std.f64.sin(clock.to_f64() * 0.025) * 7.0).round().to_i32()
+    out.stamp("bat$frame", x, y + lift)
+}
+
+priv fn atmosphere(mut out: Scene, g: Game, margin: i32, top: i32) {
+    let t = g.ambient
+    let night = g.night == 1
+    glint(mut out, 42, 66, t + 19)
+    glint(mut out, 219, 178, t + 97)
+    glint(mut out, 109, 245, t + 166)
+    if top < -20 { glint(mut out, 133, top/2, t + 67) }
+
+    skyline(mut out, if night { "wisp-night" } else { "wisp-day" }, t/28, 147, margin, t)
+    skyline(mut out, if night { "mist-night" } else { "mist-day" }, t/16, 282, margin, t)
+
+    // The flock passes behind the hazards. Keep the silhouettes small and
+    // darker than the bird so they stay distinguishable from a flying drop.
+    let x = 59 - (t / 3) % 512
+    while x + 181 >= -margin { x -= 512 }
+    x += 512
+    while x < 300+margin {
+        bat(mut out, x, 115, t, margin)
+        bat(mut out, x+32, 101, t+12, margin)
+        bat(mut out, x+171, 241, t+55, margin)
+        x += 512
+    }
+    skyline(mut out, if night { "towers-night" } else { "towers-day" }, t/10, 338, margin, t)
+    let live = g.phase == .Flight || g.phase == .Paused
+    skyline(mut out, "roofs", t/5, 362, margin, t, if live { beat_age(g) } else { 999 })
+}
+
+test "parallax wraps across wide views and pauses without resetting the skyline" {
+    let g = Game { ambient: 1439 }
+    let _ = act(mut g, "play")
+    let _ = act(mut g, "tap")
+    let _ = step(mut g)
+    let _ = act(mut g, "pause")
+    for _ in 0..120 { let _ = step(mut g) }
+    assert g.ambient == 1440
+    let scene = Scene {}
+    atmosphere(mut scene, g, 288, 0)
+    let roofs: i32 = 0
+    let towers: i32 = 0
+    for cmd in scene.commands {
+        if cmd is .Stamp { name, x, .. } {
+            if name == "roofs" {
+                assert x == -144 + roofs*288
+                roofs += 1
+            } else if name == "towers-day" {
+                assert x == -288 + towers*288
+                towers += 1
+            }
+        }
+    }
+    assert roofs == 3 && towers == 4
+}

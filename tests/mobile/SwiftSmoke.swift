@@ -28,8 +28,9 @@ struct SwiftSmoke {
         precondition(tap(258, 61).play(0))
         _ = game.profile
         precondition(tap(80, 386).play(4))
-        precondition(tap(144, 266).play(0))
-        _ = game.input(.background)
+        let launch = tap(144, 266)
+        precondition(launch.play(0) && launch.contains(.flight))
+        precondition(!game.input(.background).contains(.flight))
         _ = game.frame(4_000_000_000)
         precondition(game.frame(4_100_000_000).isEmpty)
         precondition(tap(144, 297).play(4))

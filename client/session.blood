@@ -25,13 +25,14 @@ pub fn Session.message(mut s: Session, text: str) {
 
 priv fn sound(mut s: Session, a: Assets, cue: hemoglobird.Sound) {
     if !s.profile.muted && s.audio.enabled && cue != .Silent {
-        s.audio.queue(cue, a)
+        s.audio.queue(cue, a, s.game.score >= 10)
     }
 }
 
 pub fn Session.tick(mut s: Session, a: Assets) {
     let cue = hemoglobird.step(mut s.game)
     if cue == .Hit {
+        s.audio.music(s.game.phase, s.profile.muted, a)
         s.profile.record(s.game.score)
         s.dirty = true
     }
@@ -59,6 +60,7 @@ pub fn Session.action(mut s: Session, a: Assets, id: str) {
         let cue = hemoglobird.act(mut s.game, key)
         sound(mut s, a, cue)
     }
+    s.audio.music(s.game.phase, s.profile.muted, a)
 }
 
 pub fn Session.compose(mut s: Session, c: Canvas) {

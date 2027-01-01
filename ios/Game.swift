@@ -36,13 +36,14 @@ final class GameController: UIViewController {
                            share: { [weak self] in self?.shareScore($0) })
     }
 
-    func start() { (view as? GameSurface)?.start() }
-    func pause() { (viewIfLoaded as? GameSurface)?.pause() }
+    var game: GameSurface? { viewIfLoaded as? GameSurface }
+    func start() { loadViewIfNeeded(); game?.start() }
+    func pause() { game?.pause() }
 
     private func shareScore(_ score: Int32) {
         guard presentedViewController == nil else { return }
         let text = "I scored \(score) in Hemoglobird! Can you beat it?"
-        let share = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        let share = UIActivityViewController(activityItems: receiptItems(text), applicationActivities: nil)
         if let popover = share.popoverPresentationController {
             popover.sourceView = view
             popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
@@ -52,6 +53,14 @@ final class GameController: UIViewController {
     }
 }
 #endif
+
+extension GameController {
+    func receiptItems(_ text: String) -> [Any] {
+        var items: [Any] = [text]
+        if let image = game?.receipt { items.append(image) }
+        return items
+    }
+}
 
 // Plasma and the direct UIKit host share the same canvas, clock and input path.
 final class GameSurface: UIView {
@@ -63,6 +72,12 @@ final class GameSurface: UIView {
     private var link: CADisplayLink?
     private let colors = CGColorSpaceCreateDeviceRGB()
     private var clips = [[AVAudioPlayer]]()
+    private var music: AVAudioPlayer?
+    private var playing = false
+    private var frameImage: CGImage?
+    private let wing = UISelectionFeedbackGenerator()
+    private let point = UIImpactFeedbackGenerator(style: .light)
+    private let impact = UIImpactFeedbackGenerator(style: .heavy)
     private var muted = false
     private var touch: UITouch?
 
@@ -82,7 +97,7 @@ final class GameSurface: UIView {
 
         let audio = AVAudioSession.sharedInstance()
         try? audio.setCategory(.ambient)
-        clips = ["wing", "point", "hit", "die", "swoosh", "bite"].map { name in
+        clips = ["wing", "point", "hit", "die", "swoosh", "bite", "rush", "snap"].map { name in
             guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return [] }
             return (0..<2).compactMap { _ -> AVAudioPlayer? in
                 guard let sound = try? AVAudioPlayer(contentsOf: url) else { return nil }
@@ -90,6 +105,12 @@ final class GameSurface: UIView {
                 sound.prepareToPlay()
                 return sound
             }
+        }
+        if let track = Bundle.main.url(forResource: "afterdark", withExtension: "wav") {
+            music = try? AVAudioPlayer(contentsOf: track)
+            music?.numberOfLoops = -1
+            music?.volume = 0.32
+            music?.prepareToPlay()
         }
     }
 
@@ -149,6 +170,7 @@ final class GameSurface: UIView {
                                bytesPerRow: game.width * 4, space: colors,
                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) {
+            frameImage = image
             layer.contents = image
         }
         requests(flags)
@@ -158,12 +180,39 @@ final class GameSurface: UIView {
         for voices in clips { for sound in voices where sound.isPlaying { sound.stop() } }
     }
 
+    var receipt: UIImage? {
+        guard let frameImage,
+              let card = frameImage.cropping(to: CGRect(x: (frameImage.width - 288) / 2,
+                                                        y: (frameImage.height - 512) / 2,
+                                                        width: 288, height: 512)) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let rect = CGRect(x: 0, y: 0, width: 288, height: 512)
+        return UIGraphicsImageRenderer(size: rect.size, format: format).image { context in
+            context.cgContext.interpolationQuality = .none
+            UIImage(cgImage: card).draw(in: rect)
+        }
+    }
+
     private func requests(_ flags: BloodGame.Requests) {
         let off = flags.contains(.muted)
         if off && !muted { stopSounds() }
         muted = off
-        if !off {
-            for (index, voices) in clips.enumerated() where flags.play(index) {
+        let flight = flags.contains(.flight)
+        let playMusic = link != nil && !off && flight
+        if playMusic != playing {
+            if playMusic { music?.play() } else { music?.pause() }
+            playing = playMusic
+        }
+        if flags.play(2) { music?.currentTime = 0 }
+        if link != nil && !off {
+            if flags.play(2) { impact.impactOccurred() }
+            else if flight && flags.play(1) { point.impactOccurred() }
+            else if flight && flags.play(0) { wing.selectionChanged() }
+            for index in 0..<6 where flags.play(index) {
+                let strong = index == 1 ? 6 : index == 5 ? 7 : index
+                let voices = flags.contains(.rush) && !clips[strong].isEmpty ? clips[strong] : clips[index]
                 if let sound = voices.first(where: { !$0.isPlaying }) ?? voices.first {
                     sound.currentTime = 0
                     sound.play()

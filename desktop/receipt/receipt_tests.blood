@@ -1,0 +1,38 @@
+namespace receipt
+
+test "receipt crops the center and scales RGBA pixels threefold" {
+    let c = client.Canvas {}
+    assert (try encode(c)).is_err()
+    c.resize(1024, 640)
+    assert c.margin > 0
+    let first = c.margin.to_u64() * 4
+    let last = (511*c.w+c.margin+287).to_u64() * 4
+    c.pixels.put_u32_le(first, 0xff334455)
+    c.pixels.put_u32_le(last, 0xffddeeff)
+    let png = encode(c)?
+    let decoded = image.decode(png, image.Caps.default())?
+    assert decoded.w == 864 && decoded.h == 1536
+    for y in 0..3u64 {
+        for x in 0..3u64 {
+            let at = (y*864 + x)*4
+            assert std.bytes.load_u32_le(decoded.pixels, at) == 0xff334455
+            assert std.bytes.load_u32_le(decoded.pixels, decoded.pixels.len()-4-at) == 0xffddeeff
+        }
+    }
+    assert std.bytes.load_u32_le(decoded.pixels, 3*4) == 0
+    assert std.bytes.load_u32_le(decoded.pixels, 3*864*4) == 0
+}
+
+test "receipt creation is exclusive and handles unwritable destinations" {
+    provide { std.sys.MemFs } {
+        assert save("/home/test", 7, 1, b"first")
+        assert !save("/home/test", 7, 1, b"collision")
+        assert std.sys.Fs.read_text("/home/test/Pictures/Hemoglobird/Night-Receipt-7-1.png")? == "first"
+        assert save("/home/test", 7, 2, b"second")
+        assert !save("", 7, 3, b"missing home")
+        assert !save("relative", 7, 3, b"relative home")
+        assert !save("/home/test", 7, 4, b"")
+        std.sys.write_text("/blocked", "a file")?
+        assert !save("/blocked", 7, 5, b"cannot save")
+    }
+}

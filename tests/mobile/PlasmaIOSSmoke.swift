@@ -75,6 +75,10 @@ struct PlasmaIOSSmoke {
                     if flags.contains(.save) { events.save(game.profile) }
                     if flags.play(1) { points += 1 }
                     if flags.play(5) { bites += 1 }
+                    if flags.play(1) || flags.play(5) {
+                        precondition(flags.contains(.flight) && flags.contains(.rush) == (game.score >= 10))
+                    }
+                    if flags.play(2) { precondition(!flags.contains(.flight)) }
                 }
                 if tick == 400 { _ = game.input(.background) }
                 if tick == 450 { precondition(tap(480, 241).play(4)) }

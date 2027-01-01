@@ -39,7 +39,7 @@ public class ActivityTest {
     }
 
     @SuppressWarnings("deprecation")
-    @Test public void tapPauseSaveAndShare() {
+    @Test public void tapPauseSaveAndShare() throws Exception {
         ShadowChoreographer.setPaused(true);
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         ActivityController<GameActivity> controller = Robolectric.buildActivity(GameActivity.class).setup();
@@ -61,6 +61,7 @@ public class ActivityTest {
         tap(view, 258, 29);
         tap(view, 80, 386);
         tap(view, 144, 266);
+        assertEquals(android.view.HapticFeedbackConstants.CLOCK_TICK, shadowOf(view).lastHapticFeedbackPerformed());
         callback.doFrame(16666668L);
         controller.pause();
         controller.resume();
@@ -70,11 +71,13 @@ public class ActivityTest {
         tap(view, 144, 297);
         for (int i = 1; i <= 45; i++) callback.doFrame(4000000000L + i * 50000000L);
         assertEquals("v1 0 0 1 0 0 0 0 0\n", prefs.getString("profile", ""));
+        assertEquals(android.view.HapticFeedbackConstants.LONG_PRESS, shadowOf(view).lastHapticFeedbackPerformed());
         tap(view, 202, 450);
         Intent chooser = shadowOf(activity).getNextStartedActivity();
         assertNotNull(chooser);
         assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
         Intent share = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+        ReceiptCheck.verify(activity, share, view);
         assertTrue(share.getStringExtra(Intent.EXTRA_TEXT).contains("scored 0"));
         controller.pause().stop().destroy();
     }

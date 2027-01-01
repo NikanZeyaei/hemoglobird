@@ -153,3 +153,65 @@ test "landing becomes one wax seal and retry waits for the receipt" {
         assert seals == 1
     }
 }
+
+test "ECG records wing strokes, holds on pause and clears when the receipt is dismissed" {
+    let g = Game { phase: .Ready }
+    assert act(mut g, "tap") == .Wing
+    for _ in 0..6 { let _ = step(mut g) }
+    assert g.pulse.trace[g.pulse.head] == 8
+    let before = g.pulse.head
+    let _ = act(mut g, "pause")
+    for _ in 0..99 { let _ = step(mut g) }
+    assert g.pulse.head == before
+    let _ = act(mut g, "pause")
+    g.y = FLOOR
+    g.velocity = 0.0
+    assert step(mut g) == .Hit
+    for _ in 0..24 { let _ = step(mut g) }
+    let scene = Scene {}
+    monitor(mut scene, g)
+    let width: i32 = 0
+    for cmd in scene.commands {
+        if cmd is .Ink { y, w, h, .. } {
+            assert y == 457 && h == 2
+            width += w
+        }
+    }
+    assert width == 208
+    for _ in 0..100 { let _ = step(mut g) }
+    assert act(mut g, "play") == .Swoosh
+    assert g.pulse.head == 0
+    for height in g.pulse.trace { assert height == 0 }
+}
+
+test "both beats register after each gate and grow stronger on long runs" {
+    let g = Game { phase: .Flight, travel: FIRST-1, since_flap: 200 }
+    for score in [1i32, 10, 40] {
+        g.score = score
+        let first = FIRST + (score-1)*SPACING
+        g.travel = first + 10
+        sample(mut g)
+        let peak = g.pulse.trace[g.pulse.head]
+        assert peak == (if score == 1 { 15 } else if score == 10 { 18 } else { 19 })
+        g.travel = first + BITE_END + 10
+        sample(mut g)
+        let echo = g.pulse.trace[g.pulse.head]
+        assert echo >= 10 && echo < peak
+    }
+}
+
+test "the score on the receipt is final before sharing" {
+    let g = Game { phase: .Results, age: 65, score: 40 }
+    let scene = Scene {}
+    compose(mut scene, g, 0, 0)
+    let count: i32 = 0
+    let share = false
+    for cmd in scene.commands {
+        if cmd is .Number { n, small, .. } && small == 1 {
+            assert n == 40
+            count += 1
+        }
+        if cmd is .Button { name, .. } && name == "share" { share = true }
+    }
+    assert count == 2 && share
+}

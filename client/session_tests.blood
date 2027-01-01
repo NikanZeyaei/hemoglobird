@@ -103,3 +103,24 @@ test "stereo mixer clips safely and advances only submitted frames" {
     audio.advance(1)
     assert audio.voices.is_empty()
 }
+
+test "music wraps sample accurately, suspends, and rewinds on impact" {
+    let a = empty_assets()
+    a.index.insert("afterdark", Region { size: 8 })
+    let data: Vec<u8> = [100, 0, 100, 0, 200, 0, 200, 0]
+    let audio = Mixer { enabled: true }
+    audio.music(.Flight, false, a)
+    audio.mix(data, 3)
+    assert audio.samples[0] == 20 && audio.samples[2] == 41 && audio.samples[4] == 20
+    audio.advance(1)
+    audio.music(.Paused, false, a)
+    assert audio.silent()
+    audio.advance(100)
+    audio.music(.Flight, true, a)
+    assert audio.silent()
+    audio.music(.Flight, false, a)
+    audio.mix(data, 1)
+    assert audio.samples[0] == 41
+    audio.music(.Falling, false, a)
+    assert audio.silent() && audio.cursor == 0
+}

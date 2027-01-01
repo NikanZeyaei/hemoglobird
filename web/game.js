@@ -10,11 +10,14 @@ const wings = ['upflap','midflap','downflap','midflap'];
 const spriteNames = [
   'background-day','background-night','base','jaw0','jaw1','jaw2','jaw3',
   'portrait0','portrait1','portrait2','halo','moon','puddle','drop','bead','mist','pop','card','new','title','credit','ready','tap',
+  'mist-day','mist-night','wisp-day','wisp-night','towers-day','towers-night','roofs','candle','flare',
+  'spark0','spark1','bat0','bat1','bat2','blink0','blink1','blink2','glance0','glance1','glance2',
+  'monitor','heart0','heart1','heart2','broken','tip','splat','stain','wordmark',
   'seal0','seal1','seal2','seal3','seal4',
   ...birds.flatMap(b => wings.slice(0,3).map(w => b+'-'+w)),
   ...'0123456789',
 ];
-const sounds = ['', 'wing', 'point', 'hit', 'die', 'swoosh', 'bite'];
+const sounds = ['', 'wing', 'point', 'hit', 'die', 'swoosh', 'bite', 'rush', 'snap'];
 
 // The optional single-file build supplies data URLs instead of HTTP paths.
 const bundle = JSON.parse(document.getElementById('bundle')?.textContent || '{}');
@@ -51,27 +54,62 @@ function announce(message) {
 
 // Start the audio context inside the first gesture. Buffer sources can overlap
 // without cutting off a previous flap or the falling whistle.
-let audio;
-const files = sounds.map(name => name && fetch(asset('audio/'+name+'.wav'))
-  .then(r => r.arrayBuffer()).catch(() => null));
-let clips;
+let audio, clips, musicBuffer, music, musicGain, musicStart, musicOffset = 0;
+const loadSound = name => fetch(asset('audio/'+name+'.wav'))
+  .then(r => r.arrayBuffer()).catch(() => null);
+const files = sounds.map(name => name && loadSound(name));
+const soundtrack = loadSound('afterdark');
 function unlock() {
   if (settings.muted || !window.AudioContext) return;
   if (!audio) {
     audio = new AudioContext();
-    clips = files.map(file => file && file.then(bytes => bytes && audio.decodeAudioData(bytes)).catch(() => null));
+    const decode = file => file.then(bytes => bytes && audio.decodeAudioData(bytes)).catch(() => null);
+    clips = files.map(file => file && decode(file));
+    musicGain = audio.createGain();
+    musicGain.gain.value = 0.32;
+    musicGain.connect(audio.destination);
+    decode(soundtrack).then(buffer => { musicBuffer = buffer; });
   }
-  if (audio.state !== 'running') audio.resume().catch(() => {});
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
 }
+
+// The clock stops on pause. Resume from the same sample and restart on retry.
+function syncMusic(phase) {
+  if (!musicBuffer) return;
+  if (phase === 2 && !settings.muted) {
+    if (music) return;
+    music = audio.createBufferSource();
+    music.buffer = musicBuffer;
+    music.loop = true;
+    music.connect(musicGain);
+    musicStart = audio.currentTime - musicOffset;
+    music.start(0, musicOffset);
+  } else {
+    if (music) {
+      musicOffset = (audio.currentTime - musicStart) % musicBuffer.duration;
+      music.stop();
+      music = null;
+    }
+    if (phase !== 2 && phase !== 3) musicOffset = 0;
+  }
+}
+
 async function effect(id) {
-  if (!id || !audio || settings.muted) return;
+  if (!id) return;
+  if (!settings.muted && (id === 2 || id === 3) && navigator.maxTouchPoints) {
+    navigator.vibrate?.(id === 3 ? 30 : 9);
+  }
+  if (!audio || settings.muted) return;
+  if (game.game_score(state) >= 10) {
+    if (id === 2) id = 7;
+    else if (id === 6) id = 8;
+  }
   const buffer = await clips[id];
   if (!buffer || settings.muted) return;
   const source = audio.createBufferSource();
   source.buffer = buffer;
   source.connect(audio.destination);
-  // The uploaded point sample begins with ~125 ms of silence.
-  source.start(0, sounds[id] === 'point' ? 0.11 : 0);
+  source.start();
 }
 
 let game, state, input, margin, offset, safeTop, safeLeft, safeRight, toolScale;
@@ -91,12 +129,36 @@ function send(key) {
   draw();
 }
 
+// Crop away extended scenery so the receipt fits the same portrait on all screens.
 async function share() {
   const score = game.game_score(state);
   const text = 'I scored '+score+' in Hemoglobird! Can you beat it?';
-  if (navigator.share) {
-    try { await navigator.share({title:'Hemoglobird',text}); return; }
-    catch (error) { if (error.name==='AbortError') return; }
+  const title = 'Hemoglobird · Night Receipt';
+  const card = document.createElement('canvas');
+  card.width = 864;
+  card.height = 1536;
+  const output = card.getContext('2d');
+  output.imageSmoothingEnabled = false;
+  output.drawImage(canvas,margin,offset,288,512,0,0,card.width,card.height);
+  const blob = await new Promise(resolve => card.toBlob(resolve, 'image/png'));
+  const name = 'hemoglobird-'+score+'.png';
+  if (blob) {
+    if (navigator.share && navigator.canShare && window.File) {
+      try {
+        const files = [new File([blob], name, {type:'image/png'})];
+        if (navigator.canShare({files})) {
+          await navigator.share({files,title,text});
+          return;
+        }
+      } catch (error) { if (error.name === 'AbortError') return; }
+    }
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    announce('Receipt downloaded!');
+    return;
   }
   try { await navigator.clipboard.writeText(text); announce('Score copied!'); }
   catch { window.prompt('Copy your score',text); }
@@ -130,7 +192,7 @@ function choose(id) {
 // Semantic DOM targets sit on top of the pixel buttons. Their positions and
 // visibility come directly from the same Blood scene as the rendered pixels.
 const labels = {
-  play:'Play', retry:'Play again', scores:'Scores', back:'Back', rate:'Rate', share:'Share score',
+  play:'Play', retry:'Play again', scores:'Scores', back:'Back', rate:'Rate', share:'Share or save Night Receipt',
   pause:'Pause', resume:'Resume', home:'Main menu', homeIcon:'Main menu', full:'Fullscreen',
 };
 const targets = new Map();
@@ -166,6 +228,9 @@ function target(id,x,y,w,h) {
 function renderer(sprites) {
   const ui = graphics(ctx,sprites);
   return {
+    paint_ink(x,y,w,h,rgb) {
+      ui.rect(x,y,w,h,'#'+rgb.toString(16).padStart(6,'0'));
+    },
     paint_stamp(ptr,len,x,y) {
       const img=sprites[string(ptr,len)];
       ctx.drawImage(img,x-Math.floor(img.width/2),y-Math.floor(img.height/2));
@@ -251,6 +316,7 @@ function draw() {
     if (el.seen !== frame && !el.hidden) el.hidden = true;
   }
   const phase = game.game_phase(state);
+  syncMusic(phase);
   if (lastPhase !== phase) {
     if (phase === 4) { // Impact, including when sound is muted.
       scores.push(game.game_score(state));

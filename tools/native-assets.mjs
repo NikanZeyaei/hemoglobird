@@ -57,9 +57,17 @@ for (const [id,w,h] of [
       ui=>ui.button(id,0,0,w,h,settings,state==='hot',state==='down'));
   }
 }
-for (const [name,message] of [['copied','SCORE COPIED!'],['copyError','COPY FAILED'],['silent','NO AUDIO DEVICE']]) {
-  bake(name,0,0,208,42,ui=>{
-    ui.panel(0,0,208,40);
-    ui.text(message,104,12,2,ink);
+bake('silent',0,0,208,42,ui=>{
+  ui.panel(0,0,208,40);
+  ui.text('NO AUDIO DEVICE',104,12,2,ink);
+});
+for (const [name,copied,saved] of [
+  ['shared',true,true], ['savedOnly',false,true],
+  ['copiedOnly',true,false], ['shareFailed',false,false],
+]) {
+  bake(name,0,0,208,58,ui=>{
+    ui.panel(0,0,208,56);
+    ui.text(copied?'SCORE COPIED':'COPY FAILED',104,10,2,ink);
+    ui.text(saved?'PNG IN PICTURES':'PNG SAVE FAILED',104,30,2,'#a02a4c');
   });
 }

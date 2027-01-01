@@ -5,7 +5,7 @@ final class GameController: UIViewController {
     private let engine = Engine()
     private lazy var modules = Modules(engine: engine, root: view)
     private lazy var renderer = Renderer(root: view, engine: engine)
-    private weak var game: GameSurface?
+    private(set) weak var game: GameSurface?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }

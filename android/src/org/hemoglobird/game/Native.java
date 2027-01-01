@@ -5,6 +5,8 @@ final class Native {
     static { System.loadLibrary("hemoglobird"); }
 
     static final int IMAGE = 1, SAVE = 64, SHARE = 128, EXIT = 256, MUTED = 512;
+    static final int WING = 2, POINT = 4, HIT = 8, DIE = 16, SWOOSH = 32, BITE = 1024;
+    static final int FLIGHT = 2048, RUSH = 4096;
     static final int BLUR = 0, DOWN = 1, UP = 2, DRAG = 3, CANCEL = 4, BACK = 5;
 
     static native long open(byte[] pack, byte[] profile, int seed);

@@ -6,10 +6,22 @@ pub struct Mixer {
     pub native_clips: bool = false
     pub cues: u32 = 0
     voices: Vec<Region> = []
+    loop_clip: Region = Region {}
+    cursor: u64 = 0
     pub samples: Vec<i16> = []
 }
 
-pub fn Mixer.queue(mut audio: Mixer, cue: hemoglobird.Sound, a: Assets) {
+pub fn Mixer.music(mut audio: Mixer, phase: hemoglobird.Phase, muted: bool, a: Assets) {
+    if audio.native_clips || !audio.enabled { return }
+    if phase == .Flight && !muted {
+        if audio.loop_clip.size == 0 { audio.loop_clip = a.region("afterdark") }
+    } else {
+        audio.loop_clip = Region {}
+        if phase != .Paused && phase != .Flight { audio.cursor = 0 }
+    }
+}
+
+pub fn Mixer.queue(mut audio: Mixer, cue: hemoglobird.Sound, a: Assets, intense: bool) {
     if audio.native_clips {
         audio.cues |= match cue {
             .Silent => 0
@@ -24,11 +36,11 @@ pub fn Mixer.queue(mut audio: Mixer, cue: hemoglobird.Sound, a: Assets) {
     }
     let name = match cue {
         .Wing => "wing"
-        .Point => "point"
+        .Point => if intense { "rush" } else { "point" }
         .Hit => "hit"
         .Die => "die"
         .Swoosh => "swoosh"
-        .Bite => "bite"
+        .Bite => if intense { "snap" } else { "bite" }
         .Silent => return
     }
     if audio.voices.len() < 12 { audio.voices.push(a.region(name)) }
@@ -38,6 +50,10 @@ pub fn Mixer.mix(mut audio: Mixer, data: [u8], frames: u64) {
     audio.samples.clear()
     for i in 0..frames * 2 {
         let sample: i32 = 0
+        if audio.loop_clip.size > 0 {
+            let pos = audio.loop_clip.start + (audio.cursor + i*2) % audio.loop_clip.size
+            sample = std.bytes.load_i16_le(data, pos).to_i32() * 32 / 100
+        }
         for voice in audio.voices {
             if i * 2 < voice.size {
                 sample += std.bytes.load_i16_le(data, voice.start + i * 2).to_i32()
@@ -48,6 +64,9 @@ pub fn Mixer.mix(mut audio: Mixer, data: [u8], frames: u64) {
 }
 
 pub fn Mixer.advance(mut audio: Mixer, frames: u64) {
+    if audio.loop_clip.size > 0 {
+        audio.cursor = (audio.cursor + frames*4) % audio.loop_clip.size
+    }
     let n: u64 = 0
     for i in 0..audio.voices.len() {
         let v = audio.voices[i]
@@ -61,4 +80,4 @@ pub fn Mixer.advance(mut audio: Mixer, frames: u64) {
     while audio.voices.len() > n { let _ = audio.voices.pop() ?? Region {} }
 }
 
-pub fn Mixer.silent(audio: Mixer) -> bool { audio.voices.is_empty() }
+pub fn Mixer.silent(audio: Mixer) -> bool { audio.voices.is_empty() && audio.loop_clip.size == 0 }

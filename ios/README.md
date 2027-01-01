@@ -1,6 +1,6 @@
 # Hemoglobird for iPhone and iPad
 
-This source bundle contains the Blood game and renderer, a UIKit host, the Xcode project, and the original game resources. The app runs offline and stores the five best scores, sound preference, and rating locally. Sharing sends text to the iOS share sheet.
+This source bundle contains the Blood game and renderer, a UIKit host, the Xcode project, and the original game resources. The app runs offline and stores the five best scores, sound preference, and rating locally. Share sends the score and a pixel-perfect 864 × 1536 Night Receipt to the iOS share sheet.
 
 ## Run
 
@@ -13,6 +13,6 @@ The build phase invokes `tools/ios-blood`. It builds [`bridge`](../bridge/) as a
 
 ## Play
 
-Tap **Play**, then tap to flap. Tap pause to stop a run. Leaving the app during flight pauses it automatically. The game supports portrait and landscape, and ignores extra fingers during a tap.
+Tap **Play**, then tap to flap. Tap pause to stop a run. Leaving the app during flight pauses it automatically. The game supports portrait and landscape, and ignores extra fingers during a tap. Music pauses with the game. The sound button also toggles haptics for flaps, points and impacts on supported devices.
 
-The pixel art and six sound effects are original to Hemoglobird. See the notices in `build/mobile/` for credits and licenses.
+The pixel art, sound effects and music are original to Hemoglobird. See the notices in `build/mobile/` for credits and licenses.

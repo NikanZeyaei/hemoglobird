@@ -99,6 +99,7 @@ public class PlasmaTest {
         tap(view, 258, 29);
         tap(view, 80, 386);
         tap(view, 144, 266);
+        assertEquals(android.view.HapticFeedbackConstants.CLOCK_TICK, shadowOf(view).lastHapticFeedbackPerformed());
         controller.pause();
         controller.resume();
         activity.onWindowFocusChanged(true);
@@ -111,12 +112,14 @@ public class PlasmaTest {
         for (int i = 1; i <= 45; i++) callback.doFrame(4000000000L + i * 50000000L);
         await("score save", () -> prefs.getString("profile", "").equals("v1 0 0 1 0 0 0 0 0\n"));
         size(root, 288, 624);
+        assertEquals(android.view.HapticFeedbackConstants.LONG_PRESS, shadowOf(view).lastHapticFeedbackPerformed());
         tap(view, 202, 450);
         shadowOf(Looper.getMainLooper()).idle();
         Intent chooser = shadowOf(activity).getNextStartedActivity();
         assertNotNull(chooser);
         assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
         Intent share = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+        ReceiptCheck.verify(activity, share, view);
         assertEquals("I scored 0 in Hemoglobird! Can you beat it?", share.getStringExtra(Intent.EXTRA_TEXT));
         activity.onBackPressed();
         assertFalse(activity.isFinishing());

@@ -1,16 +1,21 @@
 package org.hemoglobird.game;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.media.SoundPool;
+import android.net.Uri;
 import android.os.Build;
 import android.view.Choreographer;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -27,6 +32,7 @@ import java.util.function.IntConsumer;
 
 public final class GameWindow {
     private static final int SKY = 0xff1b0b30;
+    private static final int[] CUES = {Native.WING, Native.POINT, Native.HIT, Native.DIE, Native.SWOOSH, Native.BITE};
     private final Activity activity;
     private GameView game;
     private boolean resumed, focused;
@@ -48,6 +54,21 @@ public final class GameWindow {
 
     public void back() {
         if (game == null || (game.send(Native.BACK, 0, 0) & Native.EXIT) != 0) activity.finish();
+    }
+
+    public void shareReceipt(String text) {
+        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        if (game != null && game.image != null) {
+            try {
+                Uri image = ReceiptProvider.create(activity, game.image);
+                share.setType("image/png").putExtra(Intent.EXTRA_STREAM, image);
+                share.setClipData(ClipData.newRawUri("Night Receipt", image));
+                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (IOException | SecurityException ignored) {
+                // A full or unavailable cache still permits sending the score as text.
+            }
+        }
+        activity.startActivity(Intent.createChooser(share, "Share Night Receipt"));
     }
 
     @SuppressWarnings("deprecation")
@@ -110,8 +131,10 @@ public final class GameWindow {
         private final Paint paint = new Paint(0);
         private final Choreographer clock = Choreographer.getInstance();
         private final SoundPool sounds;
-        private final int[] clips = new int[6];
-        private final boolean[] ready = new boolean[6];
+        private final int[] clips = new int[8];
+        private final boolean[] ready = new boolean[8];
+        private MediaPlayer music;
+        private boolean playing;
         private long handle;
         private int top, side, pointer = -1;
         private boolean running, muted, blueFirst;
@@ -134,8 +157,22 @@ public final class GameWindow {
             sounds.setOnLoadCompleteListener((pool, id, status) -> {
                 for (int i = 0; i < clips.length; i++) if (id == clips[i]) ready[i] = status == 0;
             });
-            int[] ids = {R.raw.wing, R.raw.point, R.raw.hit, R.raw.die, R.raw.swoosh, R.raw.bite};
+            int[] ids = {R.raw.wing, R.raw.point, R.raw.hit, R.raw.die, R.raw.swoosh, R.raw.bite,
+                         R.raw.rush, R.raw.snap};
             for (int i = 0; i < ids.length; i++) clips[i] = sounds.load(getContext(), ids[i], 1);
+            int track = getResources().getIdentifier("afterdark", "raw", activity.getPackageName());
+            if (track != 0) {
+                music = MediaPlayer.create(activity, track);
+                if (music != null) {
+                    music.setLooping(true);
+                    music.setVolume(.32f, .32f);
+                    music.setOnErrorListener((player, what, extra) -> {
+                        player.release();
+                        music = null;
+                        return true;
+                    });
+                }
+            }
         }
 
         @Override protected void onAttachedToWindow() {
@@ -193,6 +230,7 @@ public final class GameWindow {
 
         void release() {
             setRunning(false);
+            if (music != null) music.release();
             sounds.release();
             Native.close(handle);
             handle = 0;
@@ -234,9 +272,30 @@ public final class GameWindow {
             boolean off = (flags & Native.MUTED) != 0;
             if (off && !muted) sounds.autoPause();
             muted = off;
-            if (!off && (flags & (62 | 1024)) != 0) {
-                for (int i = 0; i < clips.length; i++) {
-                    if (ready[i] && (flags & (i == 5 ? 1024 : 2 << i)) != 0) sounds.play(clips[i], .65f, .65f, 1, 0, 1f);
+            boolean flight = (flags & Native.FLIGHT) != 0;
+            boolean hit = (flags & Native.HIT) != 0;
+            boolean playMusic = running && !off && flight;
+            if (music != null && playMusic != playing) {
+                if (playMusic) music.start();
+                else music.pause();
+                playing = playMusic;
+            }
+            if (music != null && hit) music.seekTo(0);
+            if (running && !off) {
+                // Use the system feedback policy, including the user's touch vibration setting.
+                if (hit) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                else if (flight && (flags & Native.POINT) != 0)
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                else if (flight && (flags & Native.WING) != 0)
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                for (int i = 0; i < CUES.length; i++) {
+                    if ((flags & CUES[i]) == 0) continue;
+                    int clip = i;
+                    if ((flags & Native.RUSH) != 0) {
+                        if (CUES[i] == Native.POINT && ready[6]) clip = 6;
+                        if (CUES[i] == Native.BITE && ready[7]) clip = 7;
+                    }
+                    if (ready[clip]) sounds.play(clips[clip], .65f, .65f, 1, 0, 1f);
                 }
             }
             if ((flags & Native.SAVE) != 0) {

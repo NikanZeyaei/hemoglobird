@@ -9,6 +9,11 @@
      private Engine engine;
      private java.util.Set<String> disabled = java.util.Collections.emptySet();
  
+@@ -321,3 +321,3 @@
+                 case "share.text":
+-                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),null));
++                    ((PlasmaActivity)this).shareReceipt(text);
+                     break;
 --- a/dev/bloodnative/tour/Renderer.java
 +++ b/dev/bloodnative/tour/Renderer.java
 @@ -241,6 +241,10 @@

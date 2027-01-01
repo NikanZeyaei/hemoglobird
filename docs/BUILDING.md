@@ -4,7 +4,7 @@
 
 [Web](#web) · [Linux](#linux) · [Windows](#windows) · [Android](#android) · [iOS](#ios) · [Releases](#releases) · [Mobile tests](#mobile-tests)
 
-Run commands from the repository root. Build outputs go to `dist/` and intermediate files go to `build/`. Git ignores both directories. For a quick game, [build and serve the web version](../README.md#play-locally).
+Run commands from the repository root. Git ignores the generated WebAssembly module in `web/game.wasm`, downloads in `dist/` and intermediate files in `build/`. For a quick game, [build and serve the web version](../README.md#play-locally).
 
 ## Toolchains
 
@@ -17,7 +17,7 @@ make check
 
 `make check` runs `blood check`, `blood lint` and `blood test`. For language help, see [Blood’s project guide](https://github.com/anomalyco/blood/blob/v0.0.26/skills/blood/SKILL.md) or run `blood guide`, `blood guide std` and `blood guide list`.
 
-All builds use Make. Native builds from the repository also need Node.js 22.7+, Python 3 and Pillow to [pack the artwork and sounds](../tools/pack.py). To install Pillow in a local environment, run the following in a POSIX shell.
+Use Make for the web, Linux and mobile targets. Windows uses the Blood compiler directly. Native builds from the repository also need Node.js 22.7+, Python 3 and Pillow to [pack the artwork and sounds](../tools/pack.py). To install Pillow in a local environment, run the following in a POSIX shell.
 
 ```sh
 python3 -m venv build/venv
@@ -47,9 +47,9 @@ make serve        # rebuild if needed and serve web/ on port 3000
 
 Open [localhost:3000](http://localhost:3000/). The Make target binds to all interfaces so a phone on the same network can use the computer’s LAN address. Use `make serve PORT=3001` to change ports. Stop with Ctrl+C. To serve only on this machine, use the [loopback command](../README.md#play-locally).
 
-Open `dist/Hemoglobird.html` directly for offline play. For static hosting, publish the entire [web directory](../web/), including the [asset credits](../web/ASSET-LICENSE.txt). The game needs no backend. Scores, sound preferences and the private star rating stay in the browser for that origin. **Share** uses the share sheet or copies the score.
+Open `dist/Hemoglobird.html` directly for offline play. For static hosting, publish the entire [web directory](../web/), including the [asset credits](../web/ASSET-LICENSE.txt). The game needs no backend. Scores, sound preferences and the private star rating stay in the browser for that origin. **Share** sends an 864 × 1536 PNG and score through the system share sheet when file sharing is available. Other browsers download the PNG.
 
-Pushes to `main` that change the game and published releases build `web/game.wasm` and deploy `web/` to [GitHub Pages](https://nikanzeyaei.github.io/hemoglobird/) through [the Pages workflow](../.github/workflows/pages.yml). The module is not committed.
+[GitHub Pages](https://nikanzeyaei.github.io/hemoglobird/) serves the same `web/` directory. [The Pages workflow](../.github/workflows/pages.yml) compiles the module on each deployment. See [when the site updates](RELEASING.md#github-pages).
 
 ### Browser tests
 
@@ -63,11 +63,11 @@ node tests/browser.cjs
 node tests/browser.cjs "file://$PWD/dist/Hemoglobird.html"
 ```
 
-The optional argument can also be a different server URL. The tests cover keyboard input, focus loss, rotation, muting, score storage and retry.
+The optional argument can also be a different server URL. The tests cover keyboard input, focus loss, rotation, muting, score storage, PNG export and retry. A ten-point replay checks the live ECG, pause, music and flatline.
 
 ## Linux
 
-The x86-64 build uses Blood 0.0.26, Clang 19+, LLD, GNU Make, curl, unzip, sha256sum and the [native packing tools](#toolchains). Install development headers for [Blood UI](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/ui/README.md) and ALSA. On Debian these include `libwayland-dev libxcb1-dev libxcb-randr0-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libasound2-dev`.
+The x86-64 build uses Blood 0.0.26, Clang 19+, LLD, GNU Make, curl, unzip, sha256sum and the [native packing tools](#toolchains). Install development headers for [Blood UI](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/ui/README.md) and ALSA. On Debian these include `libwayland-dev libxcb1-dev libxcb-randr0-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libasound2-dev libdbus-1-dev`.
 
 ```sh
 make linux          # executable, game.pack and lib/ in dist/
@@ -82,15 +82,16 @@ Extract the archive and run `./hemoglobird` with `lib/` and `game.pack` beside i
 
 ## Windows
 
-The x86-64 build uses Blood 0.0.26, Clang 16+ with `lld-link`, the Visual Studio C++ build tools with a Windows SDK, and the [native packing tools](#toolchains). There is no Make target. In Git Bash:
+The x86-64 build uses Blood 0.0.26, Clang 16+ with `lld-link`, the Visual Studio C++ build tools with a Windows SDK, and the [native packing tools](#toolchains). In Git Bash, run the same build as the release workflow.
 
 ```sh
 mkdir -p dist
+export BLOOD_CPU=x86-64
 python tools/pack.py dist/game.pack
 blood build desktop.native.main --release -o dist/hemoglobird.exe
 ```
 
-Run `dist/hemoglobird.exe` with `game.pack` beside it. The window uses Blood UI's Direct3D 12 backend and [sound goes through waveOut](../desktop/winmm.c). Set `BLOOD_CPU=x86-64` to support processors without AVX2. See the [Windows guide](../windows/README.md) for controls and the save location.
+Run `dist/hemoglobird.exe` with `game.pack` beside it. The window uses Blood UI's Direct3D 12 backend and [sound goes through waveOut](../desktop/winmm.c). The `BLOOD_CPU` setting supports processors without AVX2. See the [Windows guide](../windows/README.md) for controls and the save location.
 
 ## Android
 
@@ -104,7 +105,7 @@ adb install -r dist/hemoglobird-plasma-android-arm64.apk
 adb shell am start -n org.hemoglobird.plasma/dev.bloodnative.tour.PlasmaActivity
 ```
 
-Both Android variants use a local test signing key at `$XDG_DATA_HOME/hemoglobird/android-debug.p12`, normally `~/.local/share/hemoglobird/android-debug.p12`. Keep it for local upgrades. Store releases require separate signing.
+By default, both Android variants use a local test signing key at `$XDG_DATA_HOME/hemoglobird/android-debug.p12`, normally `~/.local/share/hemoglobird/android-debug.p12`. Keep it for local upgrades. The [release workflow](RELEASING.md) supplies a separate signing key. A locally signed APK cannot upgrade the official release.
 
 For the direct Android host, run `make android` and install `dist/hemoglobird-android-arm64.apk`. Both apps can coexist and keep separate profiles.
 
@@ -118,9 +119,7 @@ From the full repository on a Mac, `make ios-plasma` builds for the ARM64 simula
 
 ## Releases
 
-Publishing a GitHub release runs [the release workflow](../.github/workflows/release.yml). It builds the Windows zip, Linux archive and Android APK, attaches them with `SHA256SUMS.txt` and appends a download table to the release notes. Run the workflow by hand to build the same files without a release.
-
-The APK is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets (PKCS12, alias `hemoglobird`). Android only upgrades an app signed by the same key, so keep a backup. Bump `android:versionCode` and `versionName` in [the manifest](../plasma/android/AndroidManifest.xml) for each release.
+Attach the tested offline HTML to the draft. Publishing the release builds the Windows zip, Linux archive and signed Android APK. The [release guide](RELEASING.md) covers signing, manual builds, checksums and optional local staging for the Plasma iOS source archive.
 
 ## Mobile tests
 

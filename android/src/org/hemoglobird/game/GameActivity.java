@@ -1,7 +1,6 @@
 package org.hemoglobird.game;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
@@ -13,14 +12,8 @@ public final class GameActivity extends Activity {
         game = new GameWindow(this);
         SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
         setContentView(game.mount(prefs.getString("profile", ""),
-            profile -> prefs.edit().putString("profile", profile).apply(), this::share));
-    }
-
-    private void share(int score) {
-        String text = "I scored " + score + " in Hemoglobird! Can you beat it?";
-        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, text);
-        startActivity(Intent.createChooser(share, "Share score"));
+            profile -> prefs.edit().putString("profile", profile).apply(),
+            score -> game.shareReceipt("I scored " + score + " in Hemoglobird! Can you beat it?")));
     }
 
     @Override public void onBackPressed() { game.back(); }
